@@ -7,11 +7,12 @@ import { avb } from './avb';
 import { emoji } from './emoji';
 import { gk4 } from './gk4';
 import { intro } from './intro';
+import { odd } from './odd';
 import { outro } from './outro';
 import { tf } from './tf';
 import type { Template } from './types';
 
-export const TEMPLATES: Template[] = [intro, gk4, tf, animal, emoji, avb, outro] as unknown as Template[];
+export const TEMPLATES: Template[] = [intro, gk4, tf, animal, emoji, avb, odd, outro] as unknown as Template[];
 
 export function templateOf(id: TemplateId): Template {
   const t = TEMPLATES.find((x) => x.id === id);
@@ -23,4 +24,4 @@ export function templateOf(id: TemplateId): Template {
 export const questionCount = (p: Pick<QuizProject, 'blocks'>) => p.blocks.reduce((n, b) => n + (templateOf(b.template).count?.(b as never) ?? 0), 0);
 
 /** Game formats planned next (shown greyed out in the "Add block" menu). Each will be its own template file. */
-export const COMING_SOON: string[] = ['Spot the odd one', 'Name from a letter', 'Country without vowels'];
+export const COMING_SOON: string[] = ['Name from a letter', 'Country without vowels'];

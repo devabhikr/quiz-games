@@ -49,7 +49,7 @@ export interface GameRules<E> {
   /** What Zubo reads out for the question. */
   question(c: GameCard, lang: QuizLang): string;
   /** What Zubo says at the reveal. */
-  answer(c: GameCard, lang: QuizLang): string;
+  answer(c: GameCard, lang: QuizLang, round: Round): string;
   /** What Dinko shouts when the Dinko switch is on ('' = nothing). */
   guess(c: GameCard, lang: QuizLang, n: number): string;
   /** How many things slide in one by one after the card (sets their times). */
@@ -87,7 +87,7 @@ export function buildGame<E>(b: GameBlock, x: Builder, spec: GameSpec, rules: Ga
     const pause = Math.max(0, Math.min(5, b.pause));
     const question = rules.question(card, lang);
     const guess = b.dinkoGuess ? rules.guess(card, lang, n) : '';
-    const answer = rules.answer(card, lang);
+    const answer = rules.answer(card, lang, b.difficulty);
     const explanation = b.explain ? card.explanation.trim() : '';
     const lenOf = (who: 'zubo' | 'dinko', text: string) => (text ? x.measure(who, text) : null);
     const said = { question: lenOf('zubo', question) ?? 0, guess: lenOf('dinko', guess), answer: lenOf('zubo', answer) ?? 0, explain: lenOf('zubo', explanation) };

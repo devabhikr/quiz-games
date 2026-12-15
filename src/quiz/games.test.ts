@@ -152,3 +152,30 @@ describe('A vs B pictures', () => {
     expect(lines).toContain("zubo: It's B, Bat!");
   });
 });
+
+describe('Spot the odd one', () => {
+  it('puts the odd one in the same place every time, and Dinko elsewhere', async () => {
+    const { oddSpot } = await import('./templates/odd');
+    const card = newGameCard({ items: [{ text: '🐻', picture: null }, { text: '🐼', picture: null }] });
+    const a = oddSpot(card, 'hard');
+    expect(oddSpot(card, 'hard')).toEqual(a);
+    expect([a.cols, a.rows]).toEqual([8, 5]);
+    expect(a.at).toBeLessThan(40);
+    expect(a.dinko).not.toBe(a.at);
+  });
+
+  it('says the row and number of the odd one', async () => {
+    const { oddSpot } = await import('./templates/odd');
+    const card = newGameCard({ items: [{ text: '🍎', picture: null }, { text: '🍏', picture: null }] });
+    const b = newGame('odd', 'medium', [card], 8);
+    const { cols, at } = oddSpot(card, 'medium');
+    const lines = buildTimeline(projectWith(b)).lines.map((l) => l.text);
+    expect(lines).toContain(`Found it! Row ${Math.floor(at / cols) + 1}, number ${(at % cols) + 1}!`);
+  });
+
+  it('needs two different things', async () => {
+    const { oddSpec } = await import('./templates/odd');
+    expect(oddSpec.problem(newGameCard({ items: [{ text: '🐻', picture: null }, { text: '🐻', picture: null }] }))).toBe('The two must be different.');
+    expect(oddSpec.problem(newGameCard({ items: [{ text: '🐻', picture: null }, { text: '', picture: null }] }))).toBe('Add the one that repeats and the different one.');
+  });
+});
