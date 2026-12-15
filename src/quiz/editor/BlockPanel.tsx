@@ -4,8 +4,9 @@
  * cards, or the hosts' lines).
  */
 import { memo } from 'react';
-import { newCard, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type Gk4Block, type IntroBlock, type Line, type OutroBlock, type QuizProject, type Round } from '../model';
+import { isGame, isRound, newCard, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
 import { templateOf } from '../templates';
+import { GameCards } from './GameCards';
 import { QuestionCards } from './QuestionCards';
 import { move } from './util';
 
@@ -30,7 +31,7 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
       <div className="bp-head" style={{ ['--c' as string]: tpl.colour }}>
         <span className="tl-dot" />
         <div>
-          <b>{block.template === 'gk4' ? `${tpl.name} · ${wordsFor('en').roundTitle(block.difficulty)}` : tpl.name}</b>
+          <b>{isRound(block) ? `${tpl.name} · ${wordsFor('en').roundTitle(block.difficulty)}` : tpl.name}</b>
           <small>{tpl.about}</small>
         </div>
         <div className="qz-grow" />
@@ -50,7 +51,7 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
 
       <section className="bp-settings" data-testid="block-settings">
         <h3>Settings</h3>
-        {block.template === 'gk4' && <RoundSettings b={block} change={change} />}
+        {isRound(block) && <RoundSettings b={block} change={change} />}
         {block.template === 'intro' && <IntroSettings p={p} b={block} change={change} />}
         {block.template === 'outro' && (
           <label className="qz-field">
@@ -65,10 +66,12 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
       </section>
 
       <section className="bp-content">
-        <h3>{block.template === 'gk4' ? 'Questions' : 'What the hosts say'}</h3>
+        <h3>{isRound(block) ? 'Questions' : 'What the hosts say'}</h3>
         {block.template === 'gk4' ? (
           <QuestionCards block={block} before={before} change={change} onFocusCard={onFocusCard} />
-        ) : (
+        ) : isGame(block) && tpl.game ? (
+          <GameCards block={block} spec={tpl.game} before={before} change={(f) => change<GameBlock>(f)} onFocusCard={onFocusCard} />
+        ) : isRound(block) ? null : (
           <Lines lines={block.lines} change={(f) => change<IntroBlock | OutroBlock>((b) => ({ ...b, lines: f(b.lines) }))} />
         )}
       </section>
@@ -106,8 +109,9 @@ function Num({ label, value, min, max, step, unit, onChange, testid }: { label: 
   );
 }
 
-function RoundSettings({ b, change }: { b: Gk4Block; change: <B extends Block>(f: (b: B) => B) => void }) {
-  const c = (f: (b: Gk4Block) => Gk4Block) => change<Gk4Block>(f);
+function RoundSettings({ b, change }: { b: RoundBlock; change: <B extends Block>(f: (b: B) => B) => void }) {
+  const c = (f: (b: RoundBlock) => RoundBlock) => change<RoundBlock>(f);
+  const spec = isGame(b) ? templateOf(b.template).game : undefined;
   return (
     <>
       <div className="seg" role="radiogroup" aria-label="Difficulty">
@@ -130,10 +134,14 @@ function RoundSettings({ b, change }: { b: Gk4Block; change: <B extends Block>(f
           testid="set-count"
           onChange={(v) =>
             c((x) => {
-              if (v > x.cards.length) return { ...x, cards: [...x.cards, ...Array.from({ length: v - x.cards.length }, () => newCard())] };
-              const cut = x.cards.slice(v);
-              if (cut.some((k) => k.question.trim()) && !confirm(`Remove the last ${cut.length === 1 ? 'question' : `${cut.length} questions`}?`)) return x;
-              return { ...x, cards: x.cards.slice(0, v) };
+              if (v > x.cards.length) {
+                if (x.template === 'gk4') return { ...x, cards: [...x.cards, ...Array.from({ length: v - x.cards.length }, () => newCard())] };
+                const blank = spec?.blank;
+                return blank ? { ...x, cards: [...x.cards, ...Array.from({ length: v - x.cards.length }, () => blank())] } : x;
+              }
+              const cut: { id: string }[] = x.cards.slice(v);
+              if (cut.some((k) => ('question' in k ? (k.question as string) : ((k as { prompt?: string }).prompt ?? '')).trim()) && !confirm(`Remove the last ${cut.length === 1 ? 'question' : `${cut.length} questions`}?`)) return x;
+              return { ...x, cards: x.cards.slice(0, v) } as RoundBlock;
             })
           }
         />

@@ -5,7 +5,8 @@
  */
 import { loadSource } from '@/services/audio/audioSources';
 import { SAMPLE_RATE } from '@/services/audio/builtinSounds';
-import { speak, type Progress } from '@/services/story/piper';
+import { type Progress } from '@/services/story/piper';
+import { speakOffPage } from './voiceOff';
 import { ENV_RATE, voiceKey, type QuizProject, type VoiceClip } from './model';
 import { buildTimeline, type SoundClip, type VoiceLine } from './timeline';
 
@@ -163,7 +164,7 @@ export async function makeVoices(
     const l = todo[i];
     onStep(i, todo.length, `Making line ${i + 1} of ${todo.length} (${l.who === 'zubo' ? 'Zubo' : 'Dinko'})`);
     try {
-      const blob = await speak(l.voice, l.text, download);
+      const blob = await speakOffPage(l.voice, l.text, download);
       const src = await blobToDataUrl(blob);
       const buf = await loadSource(src);
       const clip: VoiceClip = { src, length: Math.round(buf.duration * 1000) / 1000, env: loudness(buf) };

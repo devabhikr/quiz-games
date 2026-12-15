@@ -9,7 +9,7 @@
  * guess…): add its block type in `model.ts`, write `templates/<id>.ts` like
  * `gk4.ts`, and list it in `templates/index.ts`.
  */
-import type { Block, QuizProject, Speaker, TemplateId } from '../model';
+import type { Block, GameCard, QuizProject, Round, Speaker, TemplateId } from '../model';
 import type { Assets } from '../draw/kit';
 import type { TalkSpan } from '../talk';
 
@@ -116,4 +116,36 @@ export interface Template<B extends Block = Block> {
   sceneLabel(s: Scene): string;
   /** A short line under the block's name on the timeline. */
   summary(b: B): string;
+  /** Rounds: how many of its questions go into the video. */
+  count?(b: B): number;
+  /** Game rounds made from the shared game card: what their cards hold. */
+  game?: GameSpec;
+}
+
+/** One part of a game card in the editor. */
+export type FieldSpec =
+  | { key: 'prompt'; kind: 'text' | 'long' | 'letter' | 'emoji'; label: string; placeholder?: string }
+  | { key: 'answer'; kind: 'text'; label: string; placeholder?: string }
+  | { key: 'picture' | 'picture2'; kind: 'picture'; label: string; required?: boolean }
+  | { key: 'truth'; kind: 'truth'; label: string }
+  | { key: 'items'; kind: 'items'; label: string; min: number; max: number; pictures: boolean; pick: boolean; placeholder?: string };
+
+/** A column of a pasted row: the card part it fills ('items' takes the rest of the row). */
+export type PasteColumn = 'prompt' | 'answer' | 'truth' | 'pick' | 'items' | 'explanation';
+
+/** What a game's cards hold, how they are checked and pasted. */
+export interface GameSpec {
+  fields: FieldSpec[];
+  /** What a card still needs, or '' when it is ready. */
+  problem(c: GameCard): string;
+  /** A new empty card. */
+  blank(): GameCard;
+  /** Sample cards for a new round. */
+  sample(r: Round): GameCard[];
+  /** Seconds to think for each difficulty. */
+  time: Record<Round, number>;
+  /** Pasting a list: the columns of each row, a placeholder and a help line. */
+  columns: PasteColumn[];
+  pastePlaceholder: string;
+  pasteHelp: string;
 }

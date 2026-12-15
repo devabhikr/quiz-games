@@ -6,7 +6,7 @@
  * without changing any template.
  */
 import { DEFAULT_SHOULDER, type MascotPart, type Speaker } from '../model';
-import { draw, drawMascot, ell, INK, star, type Img, type MakeCanvas } from '../mascot';
+import { draw, drawMascot, ell, INK, sharpMaker, star, type Img, type MakeCanvas } from '../mascot';
 import { talking, voiceLevel } from '../talk';
 import { chunkyBox, fitText, font, rr, type Ctx } from './kit';
 import type { Frame } from '../templates/types';
@@ -281,8 +281,10 @@ export function dinkoParts(make: MakeCanvas): Parts {
   return { body, eyes, eyesClosed, mouthClosed, mouthHalf: mouth(10), mouthOpen: mouth(22), arm, armThumb };
 }
 
-export function builtinHosts(make: MakeCanvas): Record<Speaker, Parts> {
-  return { zubo: zuboParts(make), dinko: dinkoParts(make) };
+/** The built-in hosts' parts. `sharp` makes them bigger (3 for a 4K export; 1 keeps the preview light). */
+export function builtinHosts(make: MakeCanvas, sharp = 1): Record<Speaker, Parts> {
+  const m = sharpMaker(make, sharp);
+  return { zubo: zuboParts(m), dinko: dinkoParts(m) };
 }
 
 /** Where a host stands in a frame and what it does. */

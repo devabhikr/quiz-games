@@ -7,17 +7,17 @@
  * looks and moves lives in its template file (src/quiz/templates/), so
  * nothing here needs keyframes.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
-import { DEFAULT_SHOULDER, HOST_VOICES, MASCOT_PARTS, MUSIC, newProject, blankProject, questionCount, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
+import { blockPictures, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, blankProject, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
 import { buildTimeline, sceneAt, type QuizTimeline } from './timeline';
 import { drawFrame, H, W, type Assets } from './render';
 import type { Img } from './mascot';
 import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
-import { templateOf } from './templates';
+import { questionCount, templateOf } from './templates';
 import type { QuestionData } from './templates/gk4';
 import { Timeline } from './editor/Timeline';
 import { BlockPanel } from './editor/BlockPanel';
@@ -25,21 +25,44 @@ import { clock, download, fileName, loadImage, makeCanvas, move, newId, readPict
 
 const PREVIEW_SCALE = 2 / 3; // 1280 × 720
 
-/** Every picture the video uses, loaded once, plus the hosts' parts. */
-function useAssets(p: QuizProject | null): Assets | null {
+/** Longest side of a picture in the preview (the preview is 1280 × 720). */
+const PREVIEW_MAX = 1280;
+/** Longest side of a host part in the preview. */
+const PREVIEW_PART_MAX = 600;
+
+/** A smaller copy of a big picture, so the preview stays quick. Small pictures are used as they are. */
+function shrink(img: Img, max: number): Img {
+  const big = Math.max(img.width, img.height);
+  if (big <= max) return img;
+  const k = max / big;
+  const cv = makeCanvas(Math.round(img.width * k), Math.round(img.height * k));
+  const c = cv.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(img, 0, 0, cv.width, cv.height);
+  return cv;
+}
+
+interface LoadedAssets {
+  /** Light pictures for the preview. */
+  preview: Assets;
+  /** Full-size pictures and sharp hosts for an export at `height` lines (built when the export starts). */
+  full: (height: number) => Assets;
+}
+
+/**
+ * Every picture the video uses, loaded once, plus the hosts' parts. The preview
+ * gets small copies (so the editor stays quick); an export gets the full pictures.
+ */
+function useAssets(p: QuizProject | null): LoadedAssets | null {
   const builtin = useMemo(() => builtinHosts(makeCanvas), []);
-  const [assets, setAssets] = useState<Assets | null>(null);
+  const [assets, setAssets] = useState<LoadedAssets | null>(null);
   const cache = useRef(new Map<string, Img>());
+  const small = useRef(new Map<string, Img>());
   const srcs = useMemo(() => {
     if (!p) return '';
     const set = new Set<string>();
     if (p.background) set.add(p.background);
-    for (const b of p.blocks)
-      if (b.template === 'gk4')
-        for (const c of b.cards) {
-          if (c.picture) set.add(c.picture);
-          c.optionPictures.forEach((x) => x && set.add(x));
-        }
+    for (const b of p.blocks) blockPictures(b).forEach((x) => set.add(x));
     for (const s of SPEAKERS) Object.values(p.hosts[s.id].parts).forEach((x) => x && set.add(x));
     return [...set].join('\n');
   }, [p]);
@@ -60,13 +83,43 @@ function useAssets(p: QuizProject | null): Assets | null {
         }),
       );
       if (!alive) return;
-      const hosts = { zubo: { ...builtin.zubo }, dinko: { ...builtin.dinko } };
-      for (const s of SPEAKERS)
-        for (const [k, v] of Object.entries(p.hosts[s.id].parts)) {
-          const img = v ? cache.current.get(v) : undefined;
-          if (img) hosts[s.id][k as MascotPart] = img;
+      // Forget pictures that are no longer in the video, so memory doesn't grow.
+      const keep = new Set(list);
+      for (const m of [cache.current, small.current]) for (const k of [...m.keys()]) if (!keep.has(k)) m.delete(k);
+      const own = SPEAKERS.flatMap((s) => Object.values(p.hosts[s.id].parts)).filter(Boolean) as string[];
+      const smallOf = (src: string) => {
+        let img = small.current.get(src);
+        if (!img) {
+          const big = cache.current.get(src);
+          if (!big) return undefined;
+          img = shrink(big, own.includes(src) ? PREVIEW_PART_MAX : PREVIEW_MAX);
+          small.current.set(src, img);
         }
-      setAssets({ images: new Map(cache.current), hosts, makeCanvas });
+        return img;
+      };
+      const hostsWith = (base: Record<Speaker, Record<MascotPart, Img>>, pick: (src: string) => Img | undefined) => {
+        const hosts = { zubo: { ...base.zubo }, dinko: { ...base.dinko } };
+        for (const s of SPEAKERS)
+          for (const [k, v] of Object.entries(p.hosts[s.id].parts)) {
+            const img = v ? pick(v) : undefined;
+            if (img) hosts[s.id][k as MascotPart] = img;
+          }
+        return hosts;
+      };
+      const images = new Map<string, Img>();
+      for (const src of cache.current.keys()) {
+        const img = smallOf(src);
+        if (img) images.set(src, img);
+      }
+      const originals = new Map(cache.current);
+      setAssets({
+        preview: { images, hosts: hostsWith(builtin, smallOf), makeCanvas },
+        full: (height) => ({
+          images: originals,
+          hosts: hostsWith(height > H ? builtinHosts(makeCanvas, 3) : builtin, (src) => originals.get(src)),
+          makeCanvas,
+        }),
+      });
     })();
     return () => {
       alive = false;
@@ -91,17 +144,16 @@ export interface VoiceMaker {
   stop: () => void;
 }
 
-function useVoiceMaker(p: QuizProject | null, update: Update): VoiceMaker {
+function useVoiceMaker(p: QuizProject | null, tl: QuizTimeline | null, update: Update): VoiceMaker {
   const [state, setState] = useState({ busy: false, text: '' });
   const ctl = useRef<AbortController | null>(null);
   const live = useRef(p);
   live.current = p;
   const counts = useMemo(() => {
-    if (!p) return { missing: 0, total: 0, missingInRounds: 0 };
-    const lines = buildTimeline(p).lines;
-    const miss = missingLines(p, lines);
-    return { missing: miss.length, total: lines.length, missingInRounds: miss.filter((l) => p.blocks[l.block]?.template === 'gk4').length };
-  }, [p]);
+    if (!p || !tl) return { missing: 0, total: 0, missingInRounds: 0 };
+    const miss = missingLines(p, tl.lines);
+    return { missing: miss.length, total: tl.lines.length, missingInRounds: miss.filter((l) => { const b = p.blocks[l.block]; return !!b && isRound(b); }).length };
+  }, [p, tl]);
   const start = useCallback(async () => {
     const cur = live.current;
     if (!cur) return;
@@ -125,7 +177,8 @@ function useVoiceMaker(p: QuizProject | null, update: Update): VoiceMaker {
     }
   }, [update]);
   const stop = useCallback(() => ctl.current?.abort(), []);
-  return { ...state, ...counts, start: () => void start(), stop };
+  // One steady object, so the panels that show it don't redraw on every preview frame.
+  return useMemo(() => ({ ...state, ...counts, start: () => void start(), stop }), [state, counts, start, stop]);
 }
 
 export function QuizApp() {
@@ -150,9 +203,10 @@ export function QuizApp() {
   useEffect(() => {
     if (!p) return;
     const t = setTimeout(() => {
+      // Keep the list of saved videos up to date here: reading every saved video
+      // back (with all its voices and pictures) after each save slowed the whole app.
       saveQuiz(p)
-        .then(() => listQuizzes())
-        .then(setSaved)
+        .then(() => setSaved((list) => [{ id: p.id, title: p.title, updated: p.updated }, ...list.filter((x) => x.id !== p.id)]))
         .catch(() => setNote('Could not save in this browser (storage may be full).'));
     }, 600);
     return () => clearTimeout(t);
@@ -169,6 +223,7 @@ export function QuizApp() {
         const copy = JSON.parse(JSON.stringify(q.blocks[i])) as Block;
         copy.id = Math.random().toString(36).slice(2, 10);
         if (copy.template === 'gk4') copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
+        else if (isRound(copy)) copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
         else copy.lines = copy.lines.map((l) => ({ ...l, id: Math.random().toString(36).slice(2, 10) }));
         const blocks = q.blocks.slice();
         blocks.splice(i + 1, 0, copy);
@@ -206,8 +261,8 @@ export function QuizApp() {
   );
 
   const assets = useAssets(p);
-  const voices = useVoiceMaker(p, update);
   const tl = useMemo(() => (p ? buildTimeline(p) : null), [p]);
+  const voices = useVoiceMaker(p, tl, update);
   const seek = useCallback((t: number) => seekRef.current(t), []);
   const focusCard = useCallback(
     (cardId: string) => {
@@ -291,8 +346,8 @@ export function QuizApp() {
           )}
         </aside>
         <section className="ed-stage">
-          {assets ? <Preview p={p} tl={tl} assets={assets} time={time} setTime={setTime} seekRef={seekRef} voices={voices} /> : <div className="qz-loading">Loading pictures…</div>}
-          {assets && <ExportPanel p={p} tl={tl} assets={assets} />}
+          {assets ? <Preview p={p} tl={tl} assets={assets.preview} time={time} setTime={setTime} seekRef={seekRef} voices={voices} /> : <div className="qz-loading">Loading pictures…</div>}
+          {assets && <ExportPanel p={p} tl={tl} full={assets.full} />}
         </section>
       </div>
       <Timeline p={p} tl={tl} time={time} selected={selected} onSelect={setSelected} onSeek={seek} onMove={moveBlock} onAdd={addBlock} />
@@ -302,7 +357,7 @@ export function QuizApp() {
 
 // ------------------------------------------------------------ video settings
 
-const VideoPanel = function VideoPanel({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
+const VideoPanel = memo(function VideoPanel({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
   return (
     <div className="bp" data-testid="video-panel">
       <div className="bp-head">
@@ -316,7 +371,7 @@ const VideoPanel = function VideoPanel({ p, update, voices }: { p: QuizProject; 
       <HostsSection p={p} update={update} />
     </div>
   );
-};
+});
 
 function LookSection({ p, update }: { p: QuizProject; update: Update }) {
   return (
@@ -624,7 +679,7 @@ export const QUALITIES = [
 type Quality = (typeof QUALITIES)[number];
 const sizeOf = (q: Quality) => ({ width: Math.round((W / H) * q.height), height: q.height });
 
-function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: Assets }) {
+const ExportPanel = memo(function ExportPanel({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (height: number) => Assets }) {
   const [qid, setQid] = useState<Quality['id']>('2160p60');
   /** Which sizes this device can make as MP4 (null while checking). */
   const [mp4Ok, setMp4Ok] = useState<Record<string, boolean> | null>(null);
@@ -661,6 +716,8 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
     // Every frame is drawn at the full export size (not stretched), so text and shapes stay sharp at 4K.
     const scale = height / H;
     const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [makeCanvas(width, height), makeCanvas(width, height)];
+    // Full-size pictures and sharp hosts only for the export; they are let go when it ends.
+    const assets = full(height);
     const began = Date.now();
     try {
       const res = await exportFrames(
@@ -731,4 +788,4 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
       )}
     </div>
   );
-}
+});
