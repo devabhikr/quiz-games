@@ -209,3 +209,34 @@ describe('Name from a letter', () => {
     ]);
   });
 });
+
+describe('Country without vowels', () => {
+  it('hides the vowels in a different way each round', async () => {
+    const { puzzleText, countryTiles } = await import('./templates/country');
+    expect(puzzleText('Brazil', 'easy')).toBe('BR_Z_L');
+    expect(puzzleText('Brazil', 'medium')).toBe('BR?Z?L');
+    expect(puzzleText('Brazil', 'hard')).toBe('BRZL');
+    expect(puzzleText('New Zealand', 'easy')).toBe('N_W Z__L_ND');
+    expect(countryTiles('Peru').filter((t) => t.vowel).map((t) => t.ch)).toEqual(['E', 'U']);
+  });
+
+  it('flags a missing name or a name with no vowels', async () => {
+    const { countrySpec } = await import('./templates/country');
+    expect(countrySpec.problem(newGameCard({ answer: '' }))).not.toBe('');
+    expect(countrySpec.problem(newGameCard({ answer: 'XYZ' }))).not.toBe('');
+    expect(countrySpec.problem(newGameCard({ answer: 'Chile' }))).toBe('');
+  });
+
+  it('pastes countries with facts and says the answer', async () => {
+    const { countrySpec } = await import('./templates/country');
+    const { cards } = parseGameList('Brazil\nCanada - It has more lakes than any other country.', countrySpec);
+    expect(cards.map((c) => [c.answer, c.explanation])).toEqual([
+      ['Brazil', ''],
+      ['Canada', 'It has more lakes than any other country.'],
+    ]);
+    const b = newGame('country', 'easy', cards, 5);
+    const lines = buildTimeline(projectWith(b)).lines.map((l) => `${l.who}: ${l.text}`);
+    expect(lines).toContain("zubo: It's Brazil!");
+    expect(lines).toContain("zubo: It's Canada!");
+  });
+});
