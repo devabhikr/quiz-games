@@ -1,69 +1,49 @@
 /**
- * Quiz Games: paste questions, add pictures, pick a voice, watch the
- * preview and export the video.
+ * Quiz Games: a timeline editor for long quiz videos.
+ *
+ * Top: the live preview. Bottom: the timeline of ready blocks (intro, game
+ * rounds, ending). Left: the settings and content of the block you picked
+ * (or the whole video's settings when no block is picked). How each block
+ * looks and moves lives in its template file (src/quiz/templates/), so
+ * nothing here needs keyframes.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
-import { defaultVoice, voicesFor } from '@/services/story/piper';
-import { gameName, MASCOT_PARTS, missingPictures, MUSIC, newProject, parseSheet, pictureKey, questionPicture, SAMPLE_SHEET, videoOrder, type MascotPart, type QuizLang, type QuizProject } from './model';
+import { voicesFor } from '@/services/story/piper';
+import { DEFAULT_SHOULDER, HOST_VOICES, MASCOT_PARTS, MUSIC, newProject, blankProject, questionCount, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
 import { buildTimeline, sceneAt, type QuizTimeline } from './timeline';
 import { drawFrame, H, W, type Assets } from './render';
-import { builtinParts, type Img } from './mascot';
+import type { Img } from './mascot';
+import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
+import { templateOf } from './templates';
+import type { QuestionData } from './templates/gk4';
+import { Timeline } from './editor/Timeline';
+import { BlockPanel } from './editor/BlockPanel';
+import { clock, download, fileName, loadImage, makeCanvas, move, newId, readPicture, pickPicture } from './editor/util';
 
 const PREVIEW_SCALE = 2 / 3; // 1280 × 720
-const makeCanvas = (w: number, h: number) => {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-};
-const newId = () => `quiz-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => rej(new Error('Picture could not be read.'));
-    img.src = src;
-  });
-}
-
-/** Reads a picture file, made smaller when big (pictures are kept inside the quiz). */
-async function readPicture(file: File, max = 1280): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(url);
-    const k = Math.min(1, max / Math.max(img.width, img.height));
-    const c = makeCanvas(Math.round(img.width * k), Math.round(img.height * k));
-    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-    return file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/gif' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-const fileName = (s: string) => s.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') || 'quiz';
-const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-
+/** Every picture the video uses, loaded once, plus the hosts' parts. */
 function useAssets(p: QuizProject | null): Assets | null {
-  const builtin = useMemo(() => builtinParts(makeCanvas), []);
+  const builtin = useMemo(() => builtinHosts(makeCanvas), []);
   const [assets, setAssets] = useState<Assets | null>(null);
   const cache = useRef(new Map<string, Img>());
-  const srcs = p ? [...Object.values(p.pictures), p.background ?? '', ...Object.values(p.mascot.parts)].filter(Boolean).join('\n') : '';
-  const parts = p ? JSON.stringify(p.mascot.parts) : '';
+  const srcs = useMemo(() => {
+    if (!p) return '';
+    const set = new Set<string>();
+    if (p.background) set.add(p.background);
+    for (const b of p.blocks)
+      if (b.template === 'gk4')
+        for (const c of b.cards) {
+          if (c.picture) set.add(c.picture);
+          c.optionPictures.forEach((x) => x && set.add(x));
+        }
+    for (const s of SPEAKERS) Object.values(p.hosts[s.id].parts).forEach((x) => x && set.add(x));
+    return [...set].join('\n');
+  }, [p]);
+  const parts = p ? JSON.stringify([p.hosts.zubo.parts, p.hosts.dinko.parts].map((x) => Object.keys(x).map((k) => `${k}:${(x[k as MascotPart] ?? '').length}`))) : '';
   useEffect(() => {
     if (!p) return;
     let alive = true;
@@ -80,12 +60,13 @@ function useAssets(p: QuizProject | null): Assets | null {
         }),
       );
       if (!alive) return;
-      const mascot = { ...builtin };
-      for (const [k, v] of Object.entries(p.mascot.parts)) {
-        const img = v ? cache.current.get(v) : undefined;
-        if (img) mascot[k as MascotPart] = img;
-      }
-      setAssets({ images: new Map(cache.current), mascot, makeCanvas });
+      const hosts = { zubo: { ...builtin.zubo }, dinko: { ...builtin.dinko } };
+      for (const s of SPEAKERS)
+        for (const [k, v] of Object.entries(p.hosts[s.id].parts)) {
+          const img = v ? cache.current.get(v) : undefined;
+          if (img) hosts[s.id][k as MascotPart] = img;
+        }
+      setAssets({ images: new Map(cache.current), hosts, makeCanvas });
     })();
     return () => {
       alive = false;
@@ -95,12 +76,17 @@ function useAssets(p: QuizProject | null): Assets | null {
   return assets;
 }
 
+type Update = (f: (p: QuizProject) => QuizProject) => void;
+
 export function QuizApp() {
   const [p, setP] = useState<QuizProject | null>(null);
   const [saved, setSaved] = useState<{ id: string; title: string; updated: number }[]>([]);
   const [note, setNote] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [time, setTime] = useState(0);
+  const seekRef = useRef<(t: number) => void>(() => undefined);
 
-  // Open the last quiz (or start one).
+  // Open the last video (or start one with sample questions).
   useEffect(() => {
     (async () => {
       const id = lastQuizId();
@@ -122,23 +108,88 @@ export function QuizApp() {
     return () => clearTimeout(t);
   }, [p]);
 
-  const update = useCallback((f: (p: QuizProject) => QuizProject) => setP((cur) => (cur ? { ...f(cur), updated: Date.now() } : cur)), []);
+  const update: Update = useCallback((f) => setP((cur) => (cur ? { ...f(cur), updated: Date.now() } : cur)), []);
+  const setBlock = useCallback((id: string, f: (b: Block) => Block) => update((q) => ({ ...q, blocks: q.blocks.map((b) => (b.id === id ? f(b) : b)) })), [update]);
+  const moveBlock = useCallback((from: number, to: number) => update((q) => ({ ...q, blocks: move(q.blocks, from, to) })), [update]);
+  const copyBlock = useCallback(
+    (id: string) =>
+      update((q) => {
+        const i = q.blocks.findIndex((b) => b.id === id);
+        if (i < 0) return q;
+        const copy = JSON.parse(JSON.stringify(q.blocks[i])) as Block;
+        copy.id = Math.random().toString(36).slice(2, 10);
+        if (copy.template === 'gk4') copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
+        else copy.lines = copy.lines.map((l) => ({ ...l, id: Math.random().toString(36).slice(2, 10) }));
+        const blocks = q.blocks.slice();
+        blocks.splice(i + 1, 0, copy);
+        setSelected(copy.id);
+        return { ...q, blocks };
+      }),
+    [update],
+  );
+  const deleteBlock = useCallback(
+    (id: string) => {
+      if (!confirm('Delete this block from the video?')) return;
+      update((q) => ({ ...q, blocks: q.blocks.filter((b) => b.id !== id) }));
+      setSelected(null);
+    },
+    [update],
+  );
+  const addBlock = useCallback(
+    (template: TemplateId) =>
+      update((q) => {
+        const block = templateOf(template).create();
+        const blocks = q.blocks.slice();
+        const sel = blocks.findIndex((b) => b.id === selected);
+        // After the picked block; with none picked, before the ending.
+        let at = sel >= 0 ? sel + 1 : blocks.length;
+        if (sel < 0 && template !== 'outro') {
+          const end = blocks.findIndex((b) => b.template === 'outro');
+          if (end >= 0) at = end;
+        }
+        if (template === 'intro' && sel < 0) at = 0;
+        blocks.splice(at, 0, block);
+        setSelected(block.id);
+        return { ...q, blocks };
+      }),
+    [update, selected],
+  );
+
   const assets = useAssets(p);
-  const tl = useMemo(() => (p ? buildTimeline(p, (q) => questionPicture(p, q)) : null), [p]);
+  const tl = useMemo(() => (p ? buildTimeline(p) : null), [p]);
+  const seek = useCallback((t: number) => seekRef.current(t), []);
+  const focusCard = useCallback(
+    (cardId: string) => {
+      if (!tl) return;
+      const s = tl.scenes.find((x) => x.kind === 'question' && (x.data as QuestionData).card.id === cardId);
+      if (s) seek(s.start + (s.data as QuestionData).times.think + 0.5);
+    },
+    [tl, seek],
+  );
   if (!p || !tl) return <div className="qz-loading">Loading…</div>;
 
+  const index = p.blocks.findIndex((b) => b.id === selected);
+  const block = index >= 0 ? p.blocks[index] : null;
+  const before = index >= 0 ? questionCount({ blocks: p.blocks.slice(0, index) }) : 0;
+
   return (
-    <div className="qz">
+    <div className="qz ed">
       <header className="qz-top">
         <span className="qz-brand">Quiz Games</span>
-        <span className="qz-game">Game: {gameName(p.game)}</span>
+        <input className="qz-title" aria-label="Video title" value={p.title} onChange={(e) => update((q) => ({ ...q, title: e.target.value }))} />
         <div className="qz-grow" />
+        <button type="button" className={`btn${block ? '' : ' on'}`} onClick={() => setSelected(null)} data-testid="video-settings">
+          Video settings
+        </button>
         <select
-          aria-label="Open a saved quiz"
+          aria-label="Open a saved video"
           value={p.id}
           onChange={async (e) => {
             const next = await loadQuiz(e.target.value);
-            if (next) setP(next);
+            if (next) {
+              setP(next);
+              setSelected(null);
+            }
           }}
         >
           {!saved.some((s) => s.id === p.id) && <option value={p.id}>{p.title || 'Quiz'}</option>}
@@ -148,8 +199,16 @@ export function QuizApp() {
             </option>
           ))}
         </select>
-        <button type="button" className="btn" onClick={() => setP({ ...newProject(newId()), sheet: '' })}>
-          New quiz
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            const sample = confirm('Start with sample questions?\n\nOK = with samples, Cancel = empty cards.');
+            setP(sample ? newProject(newId()) : blankProject(newId()));
+            setSelected(null);
+          }}
+        >
+          New
         </button>
         <button
           type="button"
@@ -161,6 +220,7 @@ export function QuizApp() {
             setSaved(list);
             const next = list[0] ? await loadQuiz(list[0].id) : null;
             setP(next ?? newProject(newId()));
+            setSelected(null);
           }}
         >
           Delete
@@ -171,132 +231,62 @@ export function QuizApp() {
           {note}
         </div>
       )}
-      <div className="qz-main">
-        <aside className="qz-side">
-          <QuestionsPanel p={p} update={update} />
-          <PicturesPanel p={p} update={update} />
-          <LookPanel p={p} update={update} />
-          <VoicePanel p={p} update={update} />
-          <MascotPanel p={p} update={update} />
+      <div className="ed-main">
+        <aside className="ed-side">
+          {block ? (
+            <BlockPanel p={p} block={block} index={index} before={before} setBlock={setBlock} onMove={moveBlock} onCopy={copyBlock} onDelete={deleteBlock} onFocusCard={focusCard} />
+          ) : (
+            <VideoPanel p={p} update={update} />
+          )}
         </aside>
-        <section className="qz-stage">
-          {assets ? <Preview p={p} tl={tl} assets={assets} /> : <div className="qz-loading">Loading pictures…</div>}
+        <section className="ed-stage">
+          {assets ? <Preview p={p} tl={tl} assets={assets} time={time} setTime={setTime} seekRef={seekRef} /> : <div className="qz-loading">Loading pictures…</div>}
           {assets && <ExportPanel p={p} tl={tl} assets={assets} />}
         </section>
       </div>
+      <Timeline p={p} tl={tl} time={time} selected={selected} onSelect={setSelected} onSeek={seek} onMove={moveBlock} onAdd={addBlock} />
     </div>
   );
 }
 
-type PanelProps = { p: QuizProject; update: (f: (p: QuizProject) => QuizProject) => void };
+// ------------------------------------------------------------ video settings
 
-function Panel({ title, children, open = true }: { title: string; children: React.ReactNode; open?: boolean }) {
+const VideoPanel = memo(function VideoPanel({ p, update }: { p: QuizProject; update: Update }) {
   return (
-    <details className="qz-panel" open={open}>
-      <summary>{title}</summary>
-      <div className="qz-panel-body">{children}</div>
-    </details>
-  );
-}
-
-function QuestionsPanel({ p, update }: PanelProps) {
-  const { questions, problems } = useMemo(() => parseSheet(p.sheet), [p.sheet]);
-  const counts = { easy: 0, medium: 0, hard: 0 };
-  questions.forEach((q) => counts[q.round]++);
-  return (
-    <Panel title="1. Questions">
-      <p className="qz-help">
-        Paste rows from Google Sheets or Excel, one question per row: <b>round</b> (easy, medium or hard), <b>question</b>, options <b>A, B, C, D</b>, the <b>answer</b> (A to D) and a <b>picture</b> name. Easy questions come first, then medium, then hard.
-      </p>
-      <textarea className="qz-sheet" data-testid="quiz-sheet" spellCheck={false} value={p.sheet} onChange={(e) => update((q) => ({ ...q, sheet: e.target.value }))} placeholder={SAMPLE_SHEET} />
-      <div className="qz-row">
-        <span className={questions.length ? 'qz-ok' : 'qz-warn'} data-testid="quiz-count">
-          {questions.length} questions ({counts.easy} easy, {counts.medium} medium, {counts.hard} hard)
-        </span>
-        <div className="qz-grow" />
-        <button type="button" className="btn" onClick={() => update((q) => ({ ...q, sheet: SAMPLE_SHEET }))}>
-          Sample questions
-        </button>
+    <div className="bp" data-testid="video-panel">
+      <div className="bp-head">
+        <div>
+          <b>Video settings</b>
+          <small>For the whole video. Pick a block on the timeline to edit it.</small>
+        </div>
       </div>
-      {problems.length > 0 && (
-        <ul className="qz-problems">
-          {problems.slice(0, 8).map((x) => (
-            <li key={x.row}>{x.message}</li>
-          ))}
-          {problems.length > 8 && <li>…and {problems.length - 8} more.</li>}
-        </ul>
-      )}
-    </Panel>
+      <LookSection p={p} update={update} />
+      <VoiceSection p={p} update={update} />
+      <HostsSection p={p} update={update} />
+    </div>
   );
-}
+});
 
-function PicturesPanel({ p, update }: PanelProps) {
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const questions = useMemo(() => videoOrder(parseSheet(p.sheet).questions), [p.sheet]);
-  const missing = missingPictures(p, questions);
-  const add = async (files: FileList | File[]) => {
-    setBusy(true);
-    const got: Record<string, string> = {};
-    for (const f of [...files].filter((f) => f.type.startsWith('image/'))) got[pictureKey(f.name)] = await readPicture(f);
-    update((q) => ({ ...q, pictures: { ...q.pictures, ...got } }));
-    setBusy(false);
-  };
+function LookSection({ p, update }: { p: QuizProject; update: Update }) {
   return (
-    <Panel title="2. Pictures">
-      <p className="qz-help">Name each picture like the picture column (lion.jpg for "lion"). With no picture name, a picture named like the answer is used. A question with no picture shows its options in a grid.</p>
-      <div
-        className="qz-drop"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          void add(e.dataTransfer.files);
-        }}
-        onClick={() => input.current?.click()}
-      >
-        {busy ? 'Adding…' : 'Drop pictures here, or click to pick them'}
-      </div>
-      <input ref={input} type="file" accept="image/*" multiple hidden data-testid="quiz-pictures" onChange={(e) => e.target.files && void add(e.target.files)} />
-      {missing.length > 0 && <p className="qz-warn">Not added yet: {missing.join(', ')}</p>}
-      <div className="qz-thumbs">
-        {Object.entries(p.pictures).map(([k, src]) => (
-          <figure key={k}>
-            <img src={src} alt={k} />
-            <figcaption>{k}</figcaption>
-            <button
-              type="button"
-              title="Remove"
-              onClick={() =>
-                update((q) => {
-                  const pictures = { ...q.pictures };
-                  delete pictures[k];
-                  return { ...q, pictures };
-                })
-              }
-            >
-              ×
-            </button>
-          </figure>
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
-function LookPanel({ p, update }: PanelProps) {
-  const bg = useRef<HTMLInputElement>(null);
-  return (
-    <Panel title="3. Look">
-      <label className="qz-field">
-        <span>Video title</span>
-        <input value={p.title} onChange={(e) => update((q) => ({ ...q, title: e.target.value }))} />
-      </label>
+    <section>
+      <h3>Look and music</h3>
       <div className="qz-field">
         <span>Background</span>
         <div className="qz-row">
           <input type="color" value={p.colours[0]} aria-label="Background colour 1" onChange={(e) => update((q) => ({ ...q, colours: [e.target.value, q.colours[1]] }))} />
           <input type="color" value={p.colours[1]} aria-label="Background colour 2" onChange={(e) => update((q) => ({ ...q, colours: [q.colours[0], e.target.value] }))} />
-          <button type="button" className="btn" onClick={() => bg.current?.click()}>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              const f = await pickPicture();
+              if (f) {
+                const src = await readPicture(f, 1920);
+                update((q) => ({ ...q, background: src }));
+              }
+            }}
+          >
             {p.background ? 'Change picture' : 'Use a picture'}
           </button>
           {p.background && (
@@ -305,20 +295,9 @@ function LookPanel({ p, update }: PanelProps) {
             </button>
           )}
         </div>
-        <input ref={bg} type="file" accept="image/*" hidden onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (f) {
-            const src = await readPicture(f, 1920);
-            update((q) => ({ ...q, background: src }));
-          }
-        }} />
       </div>
       <label className="qz-field">
-        <span>Time to think: {p.thinkTime} s</span>
-        <input type="range" min={3} max={10} step={1} value={p.thinkTime} onChange={(e) => update((q) => ({ ...q, thinkTime: Number(e.target.value) }))} />
-      </label>
-      <label className="qz-field">
-        <span>Music</span>
+        <span>Music (each block can turn it off)</span>
         <select value={p.music} onChange={(e) => update((q) => ({ ...q, music: e.target.value }))}>
           {MUSIC.map((m) => (
             <option key={m.src} value={m.src}>
@@ -327,49 +306,52 @@ function LookPanel({ p, update }: PanelProps) {
           ))}
         </select>
       </label>
-    </Panel>
+    </section>
   );
 }
 
-function VoicePanel({ p, update }: PanelProps) {
+function VoiceSection({ p, update }: { p: QuizProject; update: Update }) {
   const [state, setState] = useState<{ busy: boolean; text: string }>({ busy: false, text: '' });
   const ctl = useRef<AbortController | null>(null);
-  const missing = missingLines(p).length;
-  const total = missing + Object.keys(p.voice.lines).length;
+  const missing = useMemo(() => missingLines(p).length, [p]);
+  const total = useMemo(() => buildTimeline(p).lines.length, [p]);
   return (
-    <Panel title="4. Voice">
-      <label className="qz-check">
-        <input type="checkbox" checked={p.voice.on} onChange={(e) => update((q) => ({ ...q, voice: { ...q.voice, on: e.target.checked } }))} /> Read the questions and answers aloud
-      </label>
+    <section>
+      <h3>Voices</h3>
       <div className="qz-row">
         <select
           aria-label="Language"
           value={p.voice.lang}
           onChange={(e) => {
             const lang = e.target.value as QuizLang;
-            update((q) => ({ ...q, voice: { ...q.voice, lang, voice: defaultVoice(lang) } }));
+            update((q) => ({ ...q, voice: { ...q.voice, lang, zubo: HOST_VOICES[lang].zubo, dinko: HOST_VOICES[lang].dinko } }));
           }}
         >
           <option value="en">English</option>
           <option value="hi">हिन्दी (Hindi)</option>
         </select>
-        <select aria-label="Voice" value={p.voice.voice} onChange={(e) => update((q) => ({ ...q, voice: { ...q.voice, voice: e.target.value } }))}>
-          {voicesFor(p.voice.lang).map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
       </div>
+      {SPEAKERS.map((s) => (
+        <label key={s.id} className="qz-field">
+          <span>{s.name}’s voice</span>
+          <select value={p.voice[s.id]} onChange={(e) => update((q) => ({ ...q, voice: { ...q.voice, [s.id]: e.target.value } }))}>
+            {voicesFor(p.voice.lang).map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
       <p className="qz-help">
-        {missing ? `${missing} line${missing === 1 ? '' : 's'} still need a voice.` : 'Every line has its voice.'} The voice is made on this computer, free. The first time, it downloads once (about 160 MB) and then works offline. Change a question and only that line is made again.
+        {missing ? `${missing} of ${total} lines still need a voice, so their timing is guessed.` : 'Every line has its voice.'} Voices are made on this computer, free. The first time, they download once and then work offline. Change a line and only that line is made again.
       </p>
       <div className="qz-row">
         {!state.busy ? (
           <button
             type="button"
             className="btn primary"
-            disabled={!missing || !p.voice.on}
+            disabled={!missing}
             onClick={async () => {
               ctl.current = new AbortController();
               setState({ busy: true, text: 'Starting…' });
@@ -393,48 +375,63 @@ function VoicePanel({ p, update }: PanelProps) {
             Stop
           </button>
         )}
-        <span className="qz-muted">{state.text || `${total - missing} of ${total} ready`}</span>
+        <span className="qz-muted">{state.text}</span>
       </div>
-    </Panel>
+    </section>
   );
 }
 
-function MascotPanel({ p, update }: PanelProps) {
-  const input = useRef<HTMLInputElement>(null);
-  const [part, setPart] = useState<MascotPart>('body');
+function HostsSection({ p, update }: { p: QuizProject; update: Update }) {
+  const [who, setWho] = useState<Speaker>('zubo');
+  const art = p.hosts[who];
+  const shoulder = art.shoulder ?? DEFAULT_SHOULDER[who];
+  const setArt = (f: (a: QuizProject['hosts'][Speaker]) => QuizProject['hosts'][Speaker]) => update((q) => ({ ...q, hosts: { ...q.hosts, [who]: f(q.hosts[who]) } }));
   return (
-    <Panel title="5. Mascot" open={false}>
-      <label className="qz-check">
-        <input type="checkbox" checked={p.mascot.on} onChange={(e) => update((q) => ({ ...q, mascot: { ...q.mascot, on: e.target.checked } }))} /> Show the mascot
-      </label>
+    <section>
+      <h3>Hosts</h3>
+      <div className="bp-toggles">
+        <button type="button" className={`toggle${p.hosts.on ? ' on' : ''}`} role="switch" aria-checked={p.hosts.on} onClick={() => update((q) => ({ ...q, hosts: { ...q.hosts, on: !q.hosts.on } }))}>
+          <span className="toggle-knob" />
+          Show Zubo and Dinko
+        </button>
+      </div>
+      <div className="seg">
+        {SPEAKERS.map((s) => (
+          <button key={s.id} type="button" className={who === s.id ? 'on' : ''} onClick={() => setWho(s.id)}>
+            {s.name}
+          </button>
+        ))}
+      </div>
       <p className="qz-help">
-        To use your own character, draw it on one page (for example 400 × 400), then save each part as its own transparent PNG of that same size. The mouth changes with the voice, the eyes blink, and the arm turns at the shoulder. Parts you don't add stay as the built-in ones.
+        The hosts are simple stand-in drawings for now. To use your own art, save each part as a transparent PNG of the same size (for example 400 × 400). The mouth moves with the voice, the eyes blink and the arm turns at the shoulder. Parts you don’t add stay built-in.
       </p>
       <div className="qz-parts">
         {MASCOT_PARTS.map((m) => (
           <div key={m.id} className="qz-part" title={m.hint}>
-            <div className="qz-part-pic">{p.mascot.parts[m.id] ? <img src={p.mascot.parts[m.id]} alt={m.name} /> : <span>built-in</span>}</div>
+            <div className="qz-part-pic">{art.parts[m.id] ? <img src={art.parts[m.id]} alt={m.name} /> : <span>built-in</span>}</div>
             <span>{m.name}</span>
             <div className="qz-row">
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  setPart(m.id);
-                  input.current?.click();
+                onClick={async () => {
+                  const f = await pickPicture();
+                  if (!f) return;
+                  const src = await readPicture(f, 800);
+                  setArt((a) => ({ ...a, parts: { ...a.parts, [m.id]: src } }));
                 }}
               >
                 Pick
               </button>
-              {p.mascot.parts[m.id] && (
+              {art.parts[m.id] && (
                 <button
                   type="button"
                   className="btn"
                   onClick={() =>
-                    update((q) => {
-                      const parts = { ...q.mascot.parts };
+                    setArt((a) => {
+                      const parts = { ...a.parts };
                       delete parts[m.id];
-                      return { ...q, mascot: { ...q.mascot, parts } };
+                      return { ...a, parts };
                     })
                   }
                 >
@@ -445,44 +442,34 @@ function MascotPanel({ p, update }: PanelProps) {
           </div>
         ))}
       </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/webp"
-        hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (!f) return;
-          const src = await readPicture(f, 800);
-          update((q) => ({ ...q, mascot: { ...q.mascot, parts: { ...q.mascot.parts, [part]: src } } }));
-        }}
-      />
       <div className="qz-row">
         <label className="qz-field">
-          <span>Shoulder across: {Math.round(p.mascot.shoulder.x * 100)}%</span>
-          <input type="range" min={0} max={1} step={0.01} value={p.mascot.shoulder.x} onChange={(e) => update((q) => ({ ...q, mascot: { ...q.mascot, shoulder: { ...q.mascot.shoulder, x: Number(e.target.value) } } }))} />
+          <span>Shoulder across: {Math.round(shoulder.x * 100)}%</span>
+          <input type="range" min={0} max={1} step={0.01} value={shoulder.x} onChange={(e) => setArt((a) => ({ ...a, shoulder: { ...shoulder, x: Number(e.target.value) } }))} />
         </label>
         <label className="qz-field">
-          <span>Shoulder down: {Math.round(p.mascot.shoulder.y * 100)}%</span>
-          <input type="range" min={0} max={1} step={0.01} value={p.mascot.shoulder.y} onChange={(e) => update((q) => ({ ...q, mascot: { ...q.mascot, shoulder: { ...q.mascot.shoulder, y: Number(e.target.value) } } }))} />
+          <span>Shoulder down: {Math.round(shoulder.y * 100)}%</span>
+          <input type="range" min={0} max={1} step={0.01} value={shoulder.y} onChange={(e) => setArt((a) => ({ ...a, shoulder: { ...shoulder, y: Number(e.target.value) } }))} />
         </label>
       </div>
-    </Panel>
+    </section>
   );
 }
 
-function sceneName(tl: QuizTimeline, i: number): string {
-  const s = tl.scenes[i];
-  if (s.kind === 'intro') return 'Intro';
-  if (s.kind === 'outro') return 'Ending';
-  if (s.kind === 'round') return `${s.round[0].toUpperCase()}${s.round.slice(1)} round`;
-  return `Q${s.n}`;
+// ------------------------------------------------------------------ preview
+
+interface PreviewProps {
+  p: QuizProject;
+  tl: QuizTimeline;
+  assets: Assets;
+  time: number;
+  setTime: (t: number) => void;
+  /** Lets the timeline and the cards move the preview. */
+  seekRef: React.MutableRefObject<(t: number) => void>;
 }
 
-function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: Assets }) {
+function Preview({ p, tl, assets, time, setTime, seekRef }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const player = useRef(new QuizPlayer());
   const scratch = useRef<[HTMLCanvasElement, HTMLCanvasElement] | null>(null);
@@ -501,7 +488,7 @@ function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: 
     [pw, ph],
   );
   useEffect(() => {
-    if (!playing) paint(time);
+    if (!playing) paint(Math.min(time, tl.duration));
   }, [p, tl, assets, time, playing, paint]);
 
   const run = useRef(0);
@@ -511,6 +498,10 @@ function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: 
     setPlaying(false);
   }, []);
   useEffect(() => () => player.current.stop(), []);
+  seekRef.current = (t: number) => {
+    stop();
+    setTime(Math.max(0, Math.min(t, live.current.tl.duration)));
+  };
 
   const play = useCallback(async () => {
     const id = ++run.current;
@@ -531,11 +522,11 @@ function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: 
     };
     if (id === run.current) requestAnimationFrame(step);
     else player.current.stop();
-  }, [time, tl, paint, stop]);
+  }, [time, tl, paint, stop, setTime]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || (e.target as HTMLElement).closest('input, textarea, select, button')) return;
+      if (e.code !== 'Space' || (e.target as HTMLElement).closest('input, textarea, select, button, [contenteditable]')) return;
       e.preventDefault();
       if (playing) stop();
       else void play();
@@ -544,7 +535,10 @@ function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: 
     return () => window.removeEventListener('keydown', key);
   }, [playing, play, stop]);
 
-  const now = sceneAt(tl, time);
+  const i = sceneAt(tl, time);
+  const s = tl.scenes[i];
+  const label = s ? templateOf(s.template).sceneLabel(s) : '';
+  const missing = useMemo(() => missingLines(p).length, [p]);
   return (
     <div className="qz-preview">
       <canvas ref={canvas} width={pw} height={ph} data-testid="quiz-canvas" />
@@ -558,7 +552,7 @@ function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: 
           min={0}
           max={tl.duration}
           step={0.01}
-          value={time}
+          value={Math.min(time, tl.duration)}
           aria-label="Time"
           data-testid="quiz-time"
           onChange={(e) => {
@@ -566,29 +560,14 @@ function Preview({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: 
             setTime(Number(e.target.value));
           }}
         />
-        <span className="qz-muted">
-          {clock(time)} / {clock(tl.duration)}
-        </span>
+        <span className="qz-muted">{label}</span>
       </div>
-      <div className="qz-scenes">
-        {tl.scenes.map((s, i) => (
-          <button
-            key={i}
-            type="button"
-            className={i === now ? 'on' : ''}
-            onClick={() => {
-              stop();
-              setTime(s.kind === 'question' ? s.start + s.times.think + 1 : s.start + 1.5);
-            }}
-          >
-            {sceneName(tl, i)}
-          </button>
-        ))}
-      </div>
-      {p.voice.on && missingLines(p).length > 0 && <p className="qz-warn">Some lines have no voice yet, so their timing is guessed. Press "Make voices" to hear them.</p>}
+      {missing > 0 && <p className="qz-muted ed-voice-note">{missing} lines have no voice yet, so their timing is guessed and the hosts mime. Make voices in Video settings to hear them.</p>}
     </div>
   );
 }
+
+// ------------------------------------------------------------------- export
 
 function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: Assets }) {
   const [height, setHeight] = useState<720 | 1080>(1080);
@@ -634,7 +613,7 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
   return (
     <div className="qz-export">
       <div className="qz-row">
-        <b>Export video</b>
+        <b>Export</b>
         <select aria-label="Quality" value={height} onChange={(e) => setHeight(Number(e.target.value) as 720 | 1080)}>
           <option value={1080}>1080p (Full HD)</option>
           <option value={720}>720p</option>
@@ -646,7 +625,7 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
             Cancel
           </button>
         ) : (
-          <button type="button" className="btn primary" data-testid="quiz-export" disabled={!tl.questions.length || mp4 === null} onClick={() => void go()}>
+          <button type="button" className="btn primary" data-testid="quiz-export" disabled={!p.blocks.length || mp4 === null} onClick={() => void go()}>
             Export {clock(tl.duration)} video
           </button>
         )}
@@ -657,8 +636,11 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
           <span>{prog.phase === 'sound' ? 'Mixing the sound…' : prog.phase === 'finishing' ? 'Finishing…' : `Making frames: ${pct}%`}</span>
         </div>
       )}
-      {msg && <p className="qz-muted" data-testid="quiz-export-msg">{msg}</p>}
+      {msg && (
+        <p className="qz-muted" data-testid="quiz-export-msg">
+          {msg}
+        </p>
+      )}
     </div>
   );
 }
-

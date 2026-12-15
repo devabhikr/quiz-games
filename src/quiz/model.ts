@@ -1,41 +1,92 @@
 /**
- * Quiz video maker: the project and the question sheet.
+ * Quiz video maker: the project.
  *
- * A quiz project is a list of questions pasted from a sheet (one row each),
- * pictures matched to the questions by name, a look (title, background,
- * colours), a voice and a mascot. Everything else (the scenes, their timing,
- * the sounds) is worked out from it, so the same project always gives the
- * same video.
+ * A quiz video is a row of blocks on a timeline: an intro, game rounds and an
+ * ending. Each block uses a ready template (its look, animations, sounds and
+ * transitions live in code, in `templates/`), so you only fill in its content
+ * (question cards, the hosts' lines) and a few settings. Everything else (the
+ * scenes, their timing, the sounds) is worked out from the project, so the
+ * same project always gives the same video.
  */
 
 export type Round = 'easy' | 'medium' | 'hard';
 export const ROUNDS: Round[] = ['easy', 'medium', 'hard'];
 export type QuizLang = 'en' | 'hi';
-/** The games. Each game is its own look and timing; more come later (see README: "Add a game"). */
-export type QuizGame = 'gk4';
-/** The game menu: every game, in the order shown. */
-export const GAMES: { id: QuizGame; name: string }[] = [{ id: 'gk4', name: '4-option GK' }];
-export const gameName = (id: QuizGame) => GAMES.find((g) => g.id === id)?.name ?? id;
 
-export interface QuizQuestion {
-  round: Round;
+/** The two hosts: Zubo, the smart penguin, and Dinko, the goofy baby dino. */
+export type Speaker = 'zubo' | 'dinko';
+export const SPEAKERS: { id: Speaker; name: string }[] = [
+  { id: 'zubo', name: 'Zubo' },
+  { id: 'dinko', name: 'Dinko' },
+];
+export const speakerName = (s: Speaker) => (s === 'zubo' ? 'Zubo' : 'Dinko');
+
+/** One line a host says (intro and ending). */
+export interface Line {
+  id: string;
+  who: Speaker;
+  text: string;
+}
+
+/** One question of a game round. */
+export interface Card {
+  id: string;
   question: string;
-  /** 2 to 4 options (A, B, C, D). */
+  /** 2 to 4 options (A, B, C, D). Empty ones at the end are left out of the video. */
   options: string[];
   /** Index of the right option. */
   answer: number;
-  /** Picture name from the sheet (matched to an added picture). Empty: try the answer's name. */
-  picture: string;
-  /** Row in the sheet (1 = first), for messages. */
-  row: number;
+  /** Picture for the question (data URL), or null. */
+  picture: string | null;
+  /** A small picture on each option (data URLs), or null. */
+  optionPictures: (string | null)[];
+  /** Said and shown after the answer, when the round's "explanation" is on. */
+  explanation: string;
+  /** Seconds to think for this question; null = the round's timer. */
+  time: number | null;
 }
 
-export interface SheetProblem {
-  row: number;
-  message: string;
-}
+/** The templates. Each is its own file in `templates/`. */
+export type TemplateId = 'intro' | 'gk4' | 'outro';
 
-/** A made voice line: the sound and how loud it is over time (for the mascot's mouth). */
+interface BlockBase {
+  id: string;
+  template: TemplateId;
+  /** The hosts read this block aloud. */
+  voice: boolean;
+  /** Background music under this block. */
+  music: boolean;
+}
+export interface IntroBlock extends BlockBase {
+  template: 'intro';
+  /** Today's game, shown big and said as {game}. */
+  game: string;
+  lines: Line[];
+  /** The hand clicks a Subscribe button. */
+  subscribe: boolean;
+}
+export interface Gk4Block extends BlockBase {
+  template: 'gk4';
+  difficulty: Round;
+  cards: Card[];
+  /** Seconds to think (the timer). */
+  time: number;
+  /** Seconds of suspense after the timer, before the answer shows. */
+  pause: number;
+  /** Say and show each card's explanation after the answer. */
+  explain: boolean;
+  /** Dinko makes a (wrong) guess before the timer. */
+  dinkoGuess: boolean;
+}
+export interface OutroBlock extends BlockBase {
+  template: 'outro';
+  /** The big text on screen. */
+  title: string;
+  lines: Line[];
+}
+export type Block = IntroBlock | Gk4Block | OutroBlock;
+
+/** A made voice line: the sound and how loud it is over time (for the mouths). */
 export interface VoiceClip {
   /** WAV as a data URL. */
   src: string;
@@ -46,7 +97,7 @@ export interface VoiceClip {
 }
 export const ENV_RATE = 30;
 
-/** The mascot is made of parts. Each part is a picture of the same size (all on one page), so they stack. */
+/** A host is made of parts. Each part is a picture of the same size (all on one page), so they stack. */
 export type MascotPart = 'body' | 'eyes' | 'eyesClosed' | 'mouthClosed' | 'mouthHalf' | 'mouthOpen' | 'arm' | 'armThumb';
 export const MASCOT_PARTS: { id: MascotPart; name: string; hint: string }[] = [
   { id: 'body', name: 'Body', hint: 'Everything that never moves: body, head, legs, other arm.' },
@@ -59,41 +110,37 @@ export const MASCOT_PARTS: { id: MascotPart; name: string; hint: string }[] = [
   { id: 'armThumb', name: 'Thumbs-up arm', hint: 'Shown when the right answer shows.' },
 ];
 
-export interface MascotSettings {
-  on: boolean;
+export interface HostArt {
   /** Your own part pictures (PNG data URLs). A missing part uses the built-in one. */
   parts: Partial<Record<MascotPart, string>>;
   /** Shoulder point the arm turns around, as a part of the picture's width and height (0..1). */
   shoulder: { x: number; y: number };
 }
-
-export interface QuizVoiceSettings {
-  on: boolean;
-  lang: QuizLang;
-  voice: string;
-  /** Made lines, by `voiceKey(voice, text)`. Lines no longer used are dropped when voices are made again. */
-  lines: Record<string, VoiceClip>;
-}
+export const DEFAULT_SHOULDER: Record<Speaker, { x: number; y: number }> = {
+  zubo: { x: 0.72, y: 0.55 },
+  dinko: { x: 0.66, y: 0.6 },
+};
 
 export interface QuizProject {
   id: string;
-  game: QuizGame;
-  /** Shown in the intro and used as the file name. */
+  /** The file name of the video, and {game} when the intro leaves it empty. */
   title: string;
-  /** The pasted sheet, as typed. */
-  sheet: string;
-  /** Pictures by name (`pictureKey`): data URLs. */
-  pictures: Record<string, string>;
+  blocks: Block[];
   /** Background picture (data URL), or null for the colour background. */
   background: string | null;
   /** Two colours of the background. */
   colours: [string, string];
-  /** Seconds to think (the timer). */
-  thinkTime: number;
-  /** Ready-made music under the whole video ('' = none). */
+  /** Music track for the blocks that have music on ('' = none). */
   music: string;
-  voice: QuizVoiceSettings;
-  mascot: MascotSettings;
+  voice: {
+    lang: QuizLang;
+    /** The voice of each host. */
+    zubo: string;
+    dinko: string;
+    /** Made lines, by `voiceKey(voice, text)`. Lines no longer used are dropped when voices are made again. */
+    lines: Record<string, VoiceClip>;
+  };
+  hosts: { on: boolean; zubo: HostArt; dinko: HostArt };
   updated: number;
 }
 
@@ -106,46 +153,284 @@ export const MUSIC = [
   { src: './sounds/music/sleepy-music-box.mp3', name: 'Music box' },
 ];
 
-export const SAMPLE_SHEET = [
-  'round\tquestion\tA\tB\tC\tD\tanswer\tpicture',
-  'easy\tWhich animal is called the King of the Jungle?\tLion\tTiger\tBear\tElephant\tA\tlion',
-  'easy\tHow many legs does a spider have?\t6\t4\t8\t10\tC\tspider',
-  'easy\tWhat colour is a ripe banana?\tRed\tYellow\tBlue\tGreen\tB\tbanana',
-  'medium\tWhat is the capital of France?\tRome\tMadrid\tBerlin\tParis\tD\tparis',
-  'medium\tWhich is the biggest planet?\tEarth\tJupiter\tMars\tVenus\tB\tjupiter',
-  'medium\tHow many days are in a leap year?\t365\t364\t366\t360\tC\tcalendar',
-  'hard\tWhich is the largest ocean?\tAtlantic\tIndian\tPacific\tArctic\tC\tocean',
-  'hard\tWho painted the Mona Lisa?\tLeonardo da Vinci\tPablo Picasso\tVincent van Gogh\tMichelangelo\tA\tmona lisa',
-  'hard\tWhat is the chemical symbol for gold?\tAg\tAu\tGd\tGo\tB\tgold',
-].join('\n');
+/** Each host's voice when nothing is picked (Zubo: calm and clear; Dinko: playful). */
+export const HOST_VOICES: Record<QuizLang, Record<Speaker, string>> = {
+  en: { zubo: 'kokoro-af_heart', dinko: 'kokoro-am_puck' },
+  hi: { zubo: 'kokoro-hf_alpha', dinko: 'kokoro-hm_omega' },
+};
+
+// ------------------------------------------------------------- making things
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+export function newCard(over: Partial<Card> = {}): Card {
+  return { id: uid(), question: '', options: ['', '', '', ''], answer: 0, picture: null, optionPictures: [null, null, null, null], explanation: '', time: null, ...over };
+}
+
+const line = (who: Speaker, text: string): Line => ({ id: uid(), who, text });
+
+export const INTRO_LINES: [Speaker, string][] = [
+  ['zubo', "Hi friends! I'm Zubo!"],
+  ['dinko', "And I'm Dinko! Rawr!"],
+  ['zubo', "Today's game is {game}! Can you answer all {count} questions?"],
+  ['dinko', 'I bet I can get them all!'],
+  ['zubo', "Let's find out. Let's play!"],
+];
+export const OUTRO_LINES: [Speaker, string][] = [
+  ['zubo', 'Great job, friends! How many did you get right?'],
+  ['dinko', 'I got... um... a lot of them wrong!'],
+  ['zubo', "That's okay, Dinko. We learn something every time we play!"],
+  ['dinko', 'See you next time! Bye-bye!'],
+];
+
+export function newIntro(): IntroBlock {
+  return { id: uid(), template: 'intro', voice: true, music: true, game: '', subscribe: true, lines: INTRO_LINES.map(([w, t]) => line(w, t)) };
+}
+export function newOutro(): OutroBlock {
+  return { id: uid(), template: 'outro', voice: true, music: true, title: 'How many did you get right?', lines: OUTRO_LINES.map(([w, t]) => line(w, t)) };
+}
+export function newGk4(difficulty: Round = 'easy', cards: Card[] = [newCard(), newCard(), newCard()]): Gk4Block {
+  const time = difficulty === 'easy' ? 5 : difficulty === 'medium' ? 6 : 8;
+  return { id: uid(), template: 'gk4', voice: true, music: true, difficulty, cards, time, pause: 0.6, explain: false, dinkoGuess: true };
+}
+
+const C = (question: string, options: string[], answer: number, explanation = '') => newCard({ question, options, answer, explanation });
+export const SAMPLE_CARDS: Record<Round, () => Card[]> = {
+  easy: () => [
+    C('Which animal is called the King of the Jungle?', ['Lion', 'Tiger', 'Bear', 'Elephant'], 0, 'The lion is called the King of the Jungle, even though lions live on grassy plains!'),
+    C('How many legs does a spider have?', ['6', '4', '8', '10'], 2, 'Spiders have 8 legs. Insects have 6.'),
+    C('What colour is a ripe banana?', ['Red', 'Yellow', 'Blue', 'Green'], 1, 'Bananas start green and turn yellow when they are ripe.'),
+  ],
+  medium: () => [
+    C('What is the capital of France?', ['Rome', 'Madrid', 'Berlin', 'Paris'], 3, 'Paris is the capital of France. It has the Eiffel Tower!'),
+    C('Which is the biggest planet?', ['Earth', 'Jupiter', 'Mars', 'Venus'], 1, 'Jupiter is so big that all the other planets could fit inside it.'),
+    C('How many days are in a leap year?', ['365', '364', '366', '360'], 2, 'A leap year has one extra day, February 29.'),
+  ],
+  hard: () => [
+    C('Which is the largest ocean?', ['Atlantic', 'Indian', 'Pacific', 'Arctic'], 2, 'The Pacific Ocean is the biggest and deepest ocean on Earth.'),
+    C('Who painted the Mona Lisa?', ['Leonardo da Vinci', 'Pablo Picasso', 'Vincent van Gogh', 'Michelangelo'], 0),
+    C('What is the chemical symbol for gold?', ['Ag', 'Au', 'Gd', 'Go'], 1, 'Au comes from aurum, the Latin word for gold.'),
+  ],
+};
 
 export function newProject(id: string): QuizProject {
   return {
     id,
-    game: 'gk4',
     title: 'General Knowledge Quiz',
-    sheet: SAMPLE_SHEET,
-    pictures: {},
+    blocks: [newIntro(), newGk4('easy', SAMPLE_CARDS.easy()), newGk4('medium', SAMPLE_CARDS.medium()), newGk4('hard', SAMPLE_CARDS.hard()), newOutro()],
     background: null,
     colours: ['#5b3cc4', '#ff7eb3'],
-    thinkTime: 5,
-    music: '',
-    voice: { on: true, lang: 'en', voice: 'kokoro-af_heart', lines: {} },
-    mascot: { on: true, parts: {}, shoulder: { x: 0.7, y: 0.56 } },
+    music: './sounds/music/sunny-marimba.mp3',
+    voice: { lang: 'en', ...HOST_VOICES.en, lines: {} },
+    hosts: { on: true, zubo: { parts: {}, shoulder: DEFAULT_SHOULDER.zubo }, dinko: { parts: {}, shoulder: DEFAULT_SHOULDER.dinko } },
     updated: Date.now(),
   };
 }
 
+/** A new project with an intro, one empty easy round and the ending. */
+export function blankProject(id: string): QuizProject {
+  return { ...newProject(id), title: 'New quiz', blocks: [newIntro(), newGk4('easy'), newOutro()] };
+}
+
+// ------------------------------------------------------------- older saves
+
+/** An older save (made with the question sheet), as far as it matters here. */
+interface OldProject {
+  sheet?: string;
+  pictures?: Record<string, string>;
+  thinkTime?: number;
+  voice?: { lang?: QuizLang; voice?: string; on?: boolean; lines?: Record<string, VoiceClip> };
+  mascot?: { on?: boolean };
+}
+
+/** Turns a sheet-based save into blocks: intro, one round for each difficulty used, ending. */
+function blocksFromSheet(old: OldProject): Block[] {
+  const { questions } = parseSheet(old.sheet ?? '');
+  const rounds = ROUNDS.map((r) => {
+    const qs = questions.filter((q) => q.round === r);
+    if (!qs.length) return null;
+    const b = newGk4(
+      r,
+      qs.map((q) => {
+        const pic = (q.picture ? old.pictures?.[pictureKey(q.picture)] : old.pictures?.[pictureKey(q.options[q.answer])]) ?? null;
+        const options = [...q.options, '', '', ''].slice(0, 4);
+        return newCard({ question: q.question, options, answer: q.answer, picture: pic });
+      }),
+    );
+    if (old.thinkTime) b.time = old.thinkTime;
+    if (old.voice?.on === false) b.voice = false;
+    return b;
+  }).filter((b): b is Gk4Block => !!b);
+  return [newIntro(), ...(rounds.length ? rounds : [newGk4('easy')]), newOutro()];
+}
+
 /** Fills in anything an older saved project does not have. */
-export function fixProject(p: Partial<QuizProject> & { id: string }): QuizProject {
+export function fixProject(p: Partial<QuizProject> & OldProject & { id: string }): QuizProject {
   const d = newProject(p.id);
+  const lang: QuizLang = p.voice?.lang === 'hi' ? 'hi' : 'en';
+  const blocks = Array.isArray(p.blocks) ? p.blocks.map(fixBlock) : blocksFromSheet(p);
+  const v = p.voice as Partial<QuizProject['voice']> | undefined;
   return {
-    ...d,
-    ...p,
-    voice: { ...d.voice, ...p.voice, lines: p.voice?.lines ?? {} },
-    mascot: { ...d.mascot, ...p.mascot, parts: p.mascot?.parts ?? {}, shoulder: p.mascot?.shoulder ?? d.mascot.shoulder },
+    id: p.id,
+    title: p.title ?? d.title,
+    blocks,
+    background: p.background ?? null,
     colours: p.colours ?? d.colours,
+    music: p.music ?? '',
+    voice: { lang, zubo: v?.zubo ?? HOST_VOICES[lang].zubo, dinko: v?.dinko ?? HOST_VOICES[lang].dinko, lines: v?.lines ?? {} },
+    hosts: {
+      on: p.hosts?.on ?? p.mascot?.on ?? true,
+      zubo: { parts: p.hosts?.zubo?.parts ?? {}, shoulder: p.hosts?.zubo?.shoulder ?? DEFAULT_SHOULDER.zubo },
+      dinko: { parts: p.hosts?.dinko?.parts ?? {}, shoulder: p.hosts?.dinko?.shoulder ?? DEFAULT_SHOULDER.dinko },
+    },
+    updated: p.updated ?? Date.now(),
   };
+}
+
+function fixBlock(b: Block): Block {
+  if (b.template === 'gk4') {
+    const d = newGk4(b.difficulty);
+    return { ...d, ...b, cards: (b.cards ?? []).map((c) => ({ ...newCard(), ...c, options: [...(c.options ?? []), '', '', '', ''].slice(0, 4), optionPictures: [...(c.optionPictures ?? []), null, null, null, null].slice(0, 4) })) };
+  }
+  if (b.template === 'intro') return { ...newIntro(), ...b, lines: b.lines ?? [] };
+  return { ...newOutro(), ...b, lines: b.lines ?? [] };
+}
+
+// ------------------------------------------------------------- cards
+
+/** The options that go into the video (empty ones at the end left out). */
+export function cardOptions(c: Card): string[] {
+  const o = c.options.map((x) => x.trim());
+  while (o.length && !o[o.length - 1]) o.pop();
+  return o;
+}
+
+/** What is wrong with a card, or '' when it is ready. Cards with a problem are left out of the video. */
+export function cardProblem(c: Card): string {
+  if (!c.question.trim()) return 'Type the question.';
+  const o = cardOptions(c);
+  if (o.length < 2) return 'Fill in at least 2 options.';
+  if (o.some((x) => !x)) return 'An option in the middle is empty.';
+  if (c.answer >= o.length) return 'Tap the right answer.';
+  return '';
+}
+
+/** The cards that go into the video. */
+export const readyCards = (b: Gk4Block) => b.cards.filter((c) => !cardProblem(c));
+
+/** How many questions the whole video has (said as {count} in the intro). */
+export const questionCount = (p: Pick<QuizProject, 'blocks'>) => p.blocks.reduce((n, b) => n + (b.template === 'gk4' ? readyCards(b).length : 0), 0);
+
+// ------------------------------------------------------------- pasting a list
+
+/** Text that marks the right option: a star or a tick, before or after, or "(correct)". */
+const RIGHT_MARK = /^\s*[*✓✔✅]\s*|\s*(?:[*✓✔✅]|\((?:correct|right|answer|सही)\))\s*$/iu;
+const QUESTION_NO = /^\s*(?:q(?:uestion)?\s*\d*\s*[:.)-]|\d+\s*[.):-])\s*/i;
+const OPTION_LABEL = /^\s*(?:\(?[a-dA-D][).:-]|[-•·]|\(?[1-4][).:])\s+/;
+const ANSWER_LINE = /^\s*(?:answer|ans|correct|सही जवाब|उत्तर)\s*[:=-]\s*(.+)$/iu;
+const EXPLAIN_LINE = /^\s*(?:explanation|explain|why|because|fact)\s*[:=-]\s*(.+)$/i;
+
+function answerIndex(key: string, options: string[]): number {
+  const k = key.trim().toLowerCase().replace(/^\(|[.)]$/g, '');
+  const letter = ['a', 'b', 'c', 'd'].indexOf(k);
+  if (letter >= 0) return letter;
+  if (/^[1-4]$/.test(k)) return Number(k) - 1;
+  return options.findIndex((o) => o.toLowerCase() === k);
+}
+
+/**
+ * Turns a pasted list into cards. Two ways work:
+ *
+ * 1. Rows from Google Sheets or Excel (tabs): question, A, B, C, D, answer
+ *    (letter, number or the text), then an optional explanation. A first
+ *    column with easy/medium/hard and a heading row are skipped.
+ * 2. Plain text, one question per group of lines with an empty line between:
+ *    the question, then the options (A) Lion, B. Tiger, - Bear…), with a * or
+ *    ✓ on the right one, or a line "Answer: B". "Explanation: …" adds one.
+ *
+ * Questions with no right answer marked get A, and are listed in `problems`.
+ */
+export function parseQuestionList(text: string): { cards: Card[]; problems: string[] } {
+  const clean = text.replace(/\r/g, '').trim();
+  const cards: Card[] = [];
+  const problems: string[] = [];
+  if (!clean) return { cards, problems };
+  if (clean.includes('\t')) {
+    clean.split('\n').forEach((raw, i) => {
+      if (!raw.trim()) return;
+      let cells = rowCells(raw);
+      if (ROUND_WORDS[cells[0]?.toLowerCase().replace(/\s+/g, '') ?? ''] || /^(round|level|राउंड)$/i.test(cells[0] ?? '')) cells = cells.slice(1);
+      if (/^question|^सवाल/i.test(cells[0] ?? '')) return;
+      const [question = '', a = '', b = '', c = '', d = '', ans = '', explanation = ''] = cells;
+      if (!question) return;
+      const options = [a, b, c, d];
+      let answer = answerIndex(ans, options);
+      if (answer < 0) {
+        answer = 0;
+        problems.push(`Row ${i + 1} ("${question.slice(0, 40)}"): no right answer, so A is marked. Tap the right one.`);
+      }
+      cards.push(newCard({ question, options, answer, explanation }));
+    });
+    return { cards, problems };
+  }
+  const groups = clean.split(/\n\s*\n/).map((g) => g.split('\n').map((l) => l.trim()).filter(Boolean));
+  for (const g of groups) {
+    if (!g.length) continue;
+    const question = g[0].replace(QUESTION_NO, '').trim();
+    const options: string[] = [];
+    let answer = -1;
+    let answerText = '';
+    let explanation = '';
+    for (const l of g.slice(1)) {
+      const am = l.match(ANSWER_LINE);
+      if (am) {
+        answerText = am[1];
+        continue;
+      }
+      const em = l.match(EXPLAIN_LINE);
+      if (em) {
+        explanation = em[1].trim();
+        continue;
+      }
+      if (options.length >= 4) continue;
+      let o = l.replace(OPTION_LABEL, '');
+      if (RIGHT_MARK.test(o)) {
+        answer = options.length;
+        o = o.replace(RIGHT_MARK, '').replace(RIGHT_MARK, '');
+      }
+      options.push(o.trim());
+    }
+    if (answer < 0 && answerText) answer = answerIndex(answerText, options);
+    if (!question || options.length < 2) {
+      problems.push(`"${question.slice(0, 40) || g[0].slice(0, 40)}": needs at least 2 options under the question, so it was skipped.`);
+      continue;
+    }
+    if (answer < 0) {
+      answer = 0;
+      problems.push(`"${question.slice(0, 40)}": no right answer marked, so A is marked. Tap the right one.`);
+    }
+    cards.push(newCard({ question, options: [...options, '', '', ''].slice(0, 4), answer, explanation }));
+  }
+  return { cards, problems };
+}
+
+/** Does pasted text look like more than one question (so it should become cards)? */
+export function looksLikeList(text: string): boolean {
+  const t = text.replace(/\r/g, '').trim();
+  if (t.includes('\t') && t.split('\n').filter((l) => l.trim()).length >= 1 && t.split('\t').length >= 4) return true;
+  return t.split(/\n\s*\n/).filter((g) => g.trim().split('\n').length >= 3).length >= 1 && t.split('\n').length >= 3;
+}
+
+// ------------------------------------------------------------- the old question sheet
+
+/** A question from the old sheet (used to open older saves). */
+export interface QuizQuestion {
+  round: Round;
+  question: string;
+  options: string[];
+  answer: number;
+  picture: string;
+  row: number;
 }
 
 /** The name a picture is matched by: "Mona Lisa.JPG", "mona-lisa" and "monalisa" are all "monalisa". */
@@ -193,14 +478,10 @@ export function rowCells(row: string): string[] {
 
 const LETTERS = ['a', 'b', 'c', 'd'];
 
-/**
- * Reads the pasted sheet. Columns: round, question, A, B, C, D, answer, picture.
- * The first row may be a heading. The answer is a letter (A–D), a number (1–4)
- * or the right option's text. Empty rows are skipped.
- */
-export function parseSheet(text: string): { questions: QuizQuestion[]; problems: SheetProblem[] } {
+/** Reads the old pasted sheet. Columns: round, question, A, B, C, D, answer, picture. */
+export function parseSheet(text: string): { questions: QuizQuestion[]; problems: { row: number; message: string }[] } {
   const questions: QuizQuestion[] = [];
-  const problems: SheetProblem[] = [];
+  const problems: { row: number; message: string }[] = [];
   const rows = text.replace(/\r/g, '').split('\n');
   rows.forEach((raw, i) => {
     const row = i + 1;
@@ -225,24 +506,6 @@ export function parseSheet(text: string): { questions: QuizQuestion[]; problems:
   return { questions, problems };
 }
 
-/** Questions in video order: all easy ones, then medium, then hard (sheet order inside a round). */
-export function videoOrder(questions: QuizQuestion[]): QuizQuestion[] {
-  return ROUNDS.flatMap((r) => questions.filter((q) => q.round === r));
-}
-
-/** The picture for a question: its picture name, else a picture named like the answer. */
-export function questionPicture(p: Pick<QuizProject, 'pictures'>, q: QuizQuestion): string | null {
-  if (q.picture) return p.pictures[pictureKey(q.picture)] ?? null;
-  return p.pictures[pictureKey(q.options[q.answer])] ?? null;
-}
-
-/** Questions whose picture is named but not added yet (names, once each). */
-export function missingPictures(p: Pick<QuizProject, 'pictures'>, questions: QuizQuestion[]): string[] {
-  const out = new Set<string>();
-  for (const q of questions) if (q.picture && !p.pictures[pictureKey(q.picture)]) out.add(q.picture);
-  return [...out];
-}
-
 // ------------------------------------------------------------- words
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -254,12 +517,10 @@ const WORDS = {
     level: (n: number) => `Level ${n}`,
     question: (n: number, of: number) => `Question ${n}/${of}`,
     canYou: (n: number) => `Can you answer all ${n} questions?`,
-    outroTitle: 'How many did you get right?',
-    outroSub: 'Write your score in the comments!',
-    sayIntro: (title: string, n: number) => `${title}! Can you answer all ${n} questions? Let's play!`,
+    todaysGame: "Today's game",
     sayRound: (r: Round) => `${WORDS.en.round[r]} round!`,
     sayAnswer: (letter: string, text: string) => `The answer is ${letter}, ${text}!`,
-    sayOutro: 'How many did you get right? Write your score in the comments!',
+    sayGuess: (letter: string, text: string) => `Ooh, ooh! Is it ${letter}, ${text}?`,
   },
   hi: {
     round: { easy: 'आसान', medium: 'मीडियम', hard: 'मुश्किल' } as Record<Round, string>,
@@ -267,15 +528,16 @@ const WORDS = {
     level: (n: number) => `लेवल ${n}`,
     question: (n: number, of: number) => `सवाल ${n}/${of}`,
     canYou: (n: number) => `क्या आप सभी ${n} सवालों के जवाब दे सकते हैं?`,
-    outroTitle: 'आपके कितने जवाब सही हुए?',
-    outroSub: 'कमेंट में अपना स्कोर लिखें!',
-    sayIntro: (title: string, n: number) => `${title}! क्या आप सभी ${n} सवालों के जवाब दे सकते हैं? चलिए खेलते हैं!`,
+    todaysGame: 'आज का खेल',
     sayRound: (r: Round) => `${WORDS.hi.round[r]} राउंड!`,
     sayAnswer: (letter: string, text: string) => `सही जवाब है ${letter}, ${text}!`,
-    sayOutro: 'आपके कितने जवाब सही हुए? कमेंट में अपना स्कोर लिखें!',
+    sayGuess: (letter: string, text: string) => `अरे अरे! क्या ${letter}, ${text} है?`,
   },
 };
 export const wordsFor = (lang: QuizLang) => WORDS[lang];
+
+/** Fills {game} and {count} in a host's line. */
+export const fillLine = (text: string, game: string, count: number) => text.replace(/\{game\}/gi, game).replace(/\{count\}/gi, String(count));
 
 /** What a made voice is made from (same voices as ProDraw Studio). */
 export const voiceKey = (voice: string, text: string) => `${voice}|${text.trim()}`;

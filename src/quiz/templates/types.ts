@@ -1,0 +1,117 @@
+/**
+ * What a template is. A template is one kind of block on the timeline (the
+ * intro, a game round, the ending). It turns the block's content and settings
+ * into scenes and sounds (`build`), and draws its scenes (`draw`). Its look and
+ * animations live in its own file, so changing one template never touches the
+ * others.
+ *
+ * To add a game (true or false, A vs B, guess the animal, odd one out, emoji
+ * guess…): add its block type in `model.ts`, write `templates/<id>.ts` like
+ * `gk4.ts`, and list it in `templates/index.ts`.
+ */
+import type { Block, QuizProject, Speaker, TemplateId } from '../model';
+import type { Assets } from '../draw/kit';
+import type { TalkSpan } from '../talk';
+
+export type SceneKind = 'intro' | 'round' | 'question' | 'outro';
+
+export interface Scene {
+  start: number;
+  end: number;
+  /** Which block on the timeline made it. */
+  block: number;
+  template: TemplateId;
+  kind: SceneKind;
+  /** Scenes with the same group change with a quick slide; others with a paint splash. */
+  group?: string;
+  /** Colour of the paint splash going into this scene. */
+  splash?: string;
+  /** The template's own data for drawing. */
+  data: unknown;
+}
+
+/** A line a host says. */
+export interface VoiceLine {
+  who: Speaker;
+  text: string;
+  /** The voice it is made with. */
+  voice: string;
+}
+
+/** A sound on the timeline. */
+export interface SoundClip {
+  src: string;
+  start: number;
+  volume: number;
+  /** Voice lines make the music quieter. */
+  voice?: boolean;
+  /** Plays again and again until `until`. */
+  loop?: boolean;
+  until?: number;
+  /** Voice lines: length (s). */
+  length?: number;
+}
+
+export interface QuizTimeline {
+  scenes: Scene[];
+  duration: number;
+  sounds: SoundClip[];
+  talk: TalkSpan[];
+  /** Every line the hosts say (to make the voices). */
+  lines: VoiceLine[];
+  /** Where each block starts and ends (same order as the project's blocks). */
+  spans: { start: number; end: number }[];
+  /** Questions in the whole video. */
+  count: number;
+}
+
+/** What a template gets while it builds its block. */
+export interface Builder {
+  p: QuizProject;
+  /** Position of the block on the timeline. */
+  blockIndex: number;
+  /** This round's number among the rounds (1 = first round). */
+  level: number;
+  /** Questions in the whole video, and how many came before this block. */
+  count: number;
+  questionsBefore: number;
+  /** Now (end of the scenes added so far), in seconds. */
+  t: number;
+  /** A host says a line at time `at`. Gives how long it takes (the made voice, or a guess). */
+  say(who: Speaker, text: string, at: number): number;
+  /** How long a line takes, without saying it (the made voice, or a guess). */
+  measure(who: Speaker, text: string): number;
+  /** A sound effect at time `at`. */
+  sfx(src: string, at: number, volume?: number): void;
+  /** Adds a scene `length` long from now, and moves now to its end. */
+  scene(kind: SceneKind, length: number, data: unknown, opts?: { group?: string; splash?: string }): Scene;
+}
+
+/** One frame being drawn. */
+export interface Frame {
+  c: CanvasRenderingContext2D;
+  p: QuizProject;
+  tl: QuizTimeline;
+  a: Assets;
+  /** Video time, and time inside the scene. */
+  t: number;
+  lt: number;
+  s: Scene;
+}
+
+export interface Template<B extends Block = Block> {
+  id: TemplateId;
+  /** Shown in the "Add block" menu and on the timeline. */
+  name: string;
+  about: string;
+  kind: 'intro' | 'round' | 'outro';
+  /** Colour of its blocks on the timeline. */
+  colour: string;
+  create(): B;
+  build(b: B, x: Builder): void;
+  draw(f: Frame): void;
+  /** Short name of a scene for the timeline (Q3, Easy round…). */
+  sceneLabel(s: Scene): string;
+  /** A short line under the block's name on the timeline. */
+  summary(b: B): string;
+}
