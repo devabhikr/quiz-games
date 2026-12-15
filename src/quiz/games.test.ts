@@ -179,3 +179,33 @@ describe('Spot the odd one', () => {
     expect(oddSpec.problem(newGameCard({ items: [{ text: '🐻', picture: null }, { text: '', picture: null }] }))).toBe('Add the one that repeats and the different one.');
   });
 });
+
+describe('Name from a letter', () => {
+  it('asks for the letter, and Dinko picks a wrong letter', async () => {
+    const { wrongLetterGuess } = await import('./templates/letter');
+    const b = newGame('letter', 'easy', [newGameCard({ prompt: 'l', answer: 'Name a wild animal', items: [{ text: 'Lion', picture: null }, { text: 'Leopard', picture: null }] })], 5);
+    const lines = buildTimeline(projectWith(b)).lines.map((l) => `${l.who}: ${l.text}`);
+    expect(lines).toContain('zubo: Name a wild animal that starts with L!');
+    expect(lines).toContain('zubo: Lion! Or Leopard!');
+    for (let n = 0; n < 6; n++) expect(wrongLetterGuess('C', 'en', n)).not.toMatch(/^(A )?C/i);
+  });
+
+  it('lays out one to four answers side by side', async () => {
+    const { answerSlots } = await import('./templates/letter');
+    for (let n = 1; n <= 4; n++) {
+      const s = answerSlots(n);
+      expect(s).toHaveLength(n);
+      expect(s[0].x).toBeGreaterThan(0);
+      expect(s[n - 1].x + s[n - 1].w).toBeLessThan(1920);
+    }
+  });
+
+  it('pastes a letter with answers', async () => {
+    const { letterSpec } = await import('./templates/letter');
+    const { cards } = parseGameList('L - Lion - Leopard\nP - Penguin, Panda, Parrot', letterSpec);
+    expect(cards.map((c) => [c.prompt, c.items.map((i) => i.text)])).toEqual([
+      ['L', ['Lion', 'Leopard']],
+      ['P', ['Penguin', 'Panda', 'Parrot']],
+    ]);
+  });
+});
