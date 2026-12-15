@@ -333,7 +333,7 @@ function LookSection({ p, update }: { p: QuizProject; update: Update }) {
             onClick={async () => {
               const f = await pickPicture();
               if (f) {
-                const src = await readPicture(f, 1920);
+                const src = await readPicture(f, 3840);
                 update((q) => ({ ...q, background: src }));
               }
             }}
@@ -451,7 +451,7 @@ function HostsSection({ p, update }: { p: QuizProject; update: Update }) {
                 onClick={async () => {
                   const f = await pickPicture();
                   if (!f) return;
-                  const src = await readPicture(f, 800);
+                  const src = await readPicture(f, 1200);
                   setArt((a) => ({ ...a, parts: { ...a.parts, [m.id]: src } }));
                 }}
               >
@@ -614,31 +614,62 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices }: PreviewProps
 
 // ------------------------------------------------------------------- export
 
+/** Export sizes, best first. 4K at 60 fps is the default; the others are for devices that can't make it. */
+export const QUALITIES = [
+  { id: '2160p60', label: '4K, 60 fps', height: 2160, fps: 60, bitrate: 40_000_000 },
+  { id: '1080p60', label: '1080p, 60 fps', height: 1080, fps: 60, bitrate: 12_000_000 },
+  { id: '1080p30', label: '1080p, 30 fps', height: 1080, fps: 30, bitrate: 8_000_000 },
+  { id: '720p30', label: '720p, 30 fps', height: 720, fps: 30, bitrate: 5_000_000 },
+] as const;
+type Quality = (typeof QUALITIES)[number];
+const sizeOf = (q: Quality) => ({ width: Math.round((W / H) * q.height), height: q.height });
+
 function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: Assets }) {
-  const [height, setHeight] = useState<720 | 1080>(1080);
-  const [mp4, setMp4] = useState<boolean | null>(null);
+  const [qid, setQid] = useState<Quality['id']>('2160p60');
+  /** Which sizes this device can make as MP4 (null while checking). */
+  const [mp4Ok, setMp4Ok] = useState<Record<string, boolean> | null>(null);
   const [prog, setProg] = useState<ExportProgress | null>(null);
   const [msg, setMsg] = useState('');
   const ctl = useRef<AbortController | null>(null);
-  const width = Math.round((W / H) * height);
+  const q = QUALITIES.find((x) => x.id === qid)!;
+  const { width, height } = sizeOf(q);
   useEffect(() => {
-    canExportMp4(width, height, 30, 8_000_000)
-      .then(setMp4)
-      .catch(() => setMp4(false));
-  }, [width, height]);
+    let alive = true;
+    (async () => {
+      const ok: Record<string, boolean> = {};
+      for (const x of QUALITIES) {
+        const s = sizeOf(x);
+        ok[x.id] = await canExportMp4(s.width, s.height, x.fps, x.bitrate).catch(() => false);
+      }
+      if (!alive) return;
+      setMp4Ok(ok);
+      // 4K 60 fps is the default; step down only when this device can't make it.
+      const best = QUALITIES.find((x) => ok[x.id]);
+      if (!ok['2160p60'] && best) {
+        setQid(best.id);
+        setMsg(`This device can't make a 4K 60 fps MP4, so export is set to ${best.label}.`);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const mp4 = mp4Ok ? mp4Ok[q.id] : null;
   const go = async () => {
     ctl.current = new AbortController();
     setMsg('');
+    // Every frame is drawn at the full export size (not stretched), so text and shapes stay sharp at 4K.
     const scale = height / H;
     const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [makeCanvas(width, height), makeCanvas(width, height)];
+    const began = Date.now();
     try {
       const res = await exportFrames(
         {
           width,
           height,
-          fps: 30,
+          fps: q.fps,
           duration: tl.duration,
-          bitrate: height >= 1080 ? 8_000_000 : 5_000_000,
+          bitrate: q.bitrate,
           container: mp4 ? 'mp4' : 'webm',
           sound: tl.sounds.length ? () => mixQuiz(tl.sounds, tl.duration) : undefined,
           drawFrame: (c, t) => drawFrame(c.getContext('2d')!, p, tl, assets, t, scale, () => scratch),
@@ -646,10 +677,17 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
         setProg,
         ctl.current.signal,
       );
-      download(res.blob, `${fileName(p.title)}-${res.height}p.${mp4 ? 'mp4' : 'webm'}`);
-      setMsg(`Saved: ${res.width} × ${res.height}, ${clock(tl.duration)}${res.audio ? '' : ', no sound'}.${res.audioWarning ? ` ${res.audioWarning}` : ''}`);
+      download(res.blob, `${fileName(p.title)}-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
+      setMsg(`Saved: ${res.width} × ${res.height}, ${q.fps} fps, ${clock(tl.duration)}${res.audio ? '' : ', no sound'}. It took ${clock((Date.now() - began) / 1000)}.${res.audioWarning ? ` ${res.audioWarning}` : ''}`);
     } catch (e) {
-      setMsg(e instanceof ExportCancelled ? 'Export cancelled.' : `Export failed: ${e instanceof Error ? e.message : String(e)}`);
+      const text = e instanceof Error ? e.message : String(e);
+      setMsg(
+        e instanceof ExportCancelled
+          ? 'Export cancelled.'
+          : q.height > 1080
+            ? `The 4K export failed on this device (${text}). Pick 1080p, 60 fps and try again.`
+            : `Export failed: ${text}`,
+      );
     } finally {
       setProg(null);
     }
@@ -659,11 +697,15 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
     <div className="qz-export">
       <div className="qz-row">
         <b>Export</b>
-        <select aria-label="Quality" value={height} onChange={(e) => setHeight(Number(e.target.value) as 720 | 1080)}>
-          <option value={1080}>1080p (Full HD)</option>
-          <option value={720}>720p</option>
+        <select aria-label="Quality" value={qid} onChange={(e) => setQid(e.target.value as Quality['id'])} data-testid="quiz-quality">
+          {QUALITIES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+              {mp4Ok && !mp4Ok[x.id] ? ' (not on this device)' : ''}
+            </option>
+          ))}
         </select>
-        <span className="qz-muted">{mp4 === null ? '' : mp4 ? 'MP4' : 'WebM (this browser cannot make MP4)'}</span>
+        <span className="qz-muted">{mp4 === null ? 'Checking…' : mp4 ? 'MP4' : 'WebM (this browser cannot make this MP4)'}</span>
         <div className="qz-grow" />
         {prog ? (
           <button type="button" className="btn" onClick={() => ctl.current?.abort()}>
@@ -675,10 +717,11 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
           </button>
         )}
       </div>
+      {q.height > 1080 && !prog && <p className="qz-muted ed-export-note">4K at 60 fps takes a while: every frame is drawn at full size. Keep this tab open and in front until it finishes.</p>}
       {prog && (
         <div className="qz-progress">
           <div style={{ width: `${pct}%` }} />
-          <span>{prog.phase === 'sound' ? 'Mixing the sound…' : prog.phase === 'finishing' ? 'Finishing…' : `Making frames: ${pct}%`}</span>
+          <span>{prog.phase === 'sound' ? 'Mixing the sound…' : prog.phase === 'finishing' ? 'Finishing…' : `Making frames: ${pct}% (${prog.frame} of ${prog.frames})`}</span>
         </div>
       )}
       {msg && (
