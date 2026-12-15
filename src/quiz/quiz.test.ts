@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { blankProject, cardProblem, fixProject, looksLikeList, newCard, newGk4, newProject, parseQuestionList, parseSheet, pictureKey, questionCount, readyCards, type Gk4Block } from './model';
+import { blankProject, voiceKey, cardProblem, fixProject, looksLikeList, newCard, newGk4, newProject, parseQuestionList, parseSheet, pictureKey, questionCount, readyCards, type Gk4Block } from './model';
 import { buildTimeline, sceneAt, voiceLevel } from './timeline';
 import { optionBoxes, transitionKind } from './render';
-import { questionTimes } from './templates/gk4';
+import { questionTimes, type QuestionData } from './templates/gk4';
 import { TEMPLATES, templateOf } from './templates';
 import { dropIndex, stripLayout } from './editor/layout';
 import { move } from './editor/util';
@@ -159,6 +159,24 @@ describe('timeline', () => {
     const quiet = buildTimeline({ ...p, blocks: p.blocks.map((b) => ({ ...b, voice: false })) });
     expect(quiet.lines).toEqual([]);
     expect(quiet.talk).toEqual([]);
+  });
+
+  it('has Zubo read every question aloud once the voices are made', () => {
+    const p = newProject('t');
+    const lines = buildTimeline(p).lines;
+    for (const l of lines) p.voice.lines[voiceKey(l.voice, l.text)] = { src: `voice:${l.who}:${l.text}`, length: 2, env: [0.5] };
+    const tl = buildTimeline(p);
+    const questions = tl.scenes.filter((s) => s.kind === 'question');
+    expect(questions).toHaveLength(9);
+    for (const s of questions) {
+      const d = s.data as QuestionData;
+      const clip = tl.sounds.find((x) => x.src === `voice:zubo:${d.card.question}`);
+      expect(clip?.start).toBeCloseTo(s.start + d.times.voice);
+      expect(tl.talk.some((t) => t.who === 'zubo' && t.start === clip?.start)).toBe(true);
+    }
+    // Each line knows its block (to show which blocks still need voices).
+    const q1 = lines.find((l) => l.text === (questions[0].data as QuestionData).card.question)!;
+    expect(p.blocks[q1.block].template).toBe('gk4');
   });
 
   it('plays music only over blocks that have it on', () => {

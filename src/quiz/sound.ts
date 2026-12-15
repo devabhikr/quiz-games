@@ -142,26 +142,42 @@ export function missingLines(p: QuizProject, lines = voiceLines(p)) {
  * video are dropped. `onLine` reports each finished line (so it can be saved
  * as it goes).
  */
-export async function makeVoices(p: QuizProject, onStep: (done: number, total: number, note: string) => void, onLine: (lines: QuizProject['voice']['lines']) => void, signal?: AbortSignal) {
+export async function makeVoices(
+  p: QuizProject,
+  onStep: (done: number, total: number, note: string) => void,
+  onLine: (lines: QuizProject['voice']['lines']) => void,
+  signal?: AbortSignal,
+): Promise<{ lines: QuizProject['voice']['lines']; failed: VoiceLine[]; error: string }> {
   const wanted = voiceLines(p);
   const keys = new Set(wanted.map((l) => voiceKey(l.voice, l.text)));
   const lines: QuizProject['voice']['lines'] = {};
   for (const [k, v] of Object.entries(p.voice.lines)) if (keys.has(k)) lines[k] = v;
   const todo = wanted.filter((l) => !lines[voiceKey(l.voice, l.text)]);
   const download: Progress = (loaded, total) => onStep(0, todo.length, total ? `Downloading the voice once: ${Math.round((loaded / total) * 100)}%` : 'Downloading the voice once…');
+  // One line that fails (a word the voice can't say, a hiccup) must not stop
+  // the rest: it is skipped and reported, and "Make voices" tries it again.
+  const failed: VoiceLine[] = [];
+  let error = '';
   for (let i = 0; i < todo.length; i++) {
     if (signal?.aborted) break;
     const l = todo[i];
     onStep(i, todo.length, `Making line ${i + 1} of ${todo.length} (${l.who === 'zubo' ? 'Zubo' : 'Dinko'})`);
-    const blob = await speak(l.voice, l.text, download);
-    const src = await blobToDataUrl(blob);
-    const buf = await loadSource(src);
-    const clip: VoiceClip = { src, length: Math.round(buf.duration * 1000) / 1000, env: loudness(buf) };
-    lines[voiceKey(l.voice, l.text)] = clip;
-    onLine({ ...lines });
+    try {
+      const blob = await speak(l.voice, l.text, download);
+      const src = await blobToDataUrl(blob);
+      const buf = await loadSource(src);
+      const clip: VoiceClip = { src, length: Math.round(buf.duration * 1000) / 1000, env: loudness(buf) };
+      lines[voiceKey(l.voice, l.text)] = clip;
+      onLine({ ...lines });
+    } catch (e) {
+      failed.push(l);
+      error ||= e instanceof Error ? e.message : String(e);
+      // The voice itself could not load: every other line would fail the same way.
+      if (!Object.keys(lines).length && failed.length >= 3) break;
+    }
   }
-  onStep(todo.length, todo.length, 'Voices ready');
-  return lines;
+  onStep(todo.length, todo.length, failed.length ? `${failed.length} lines could not be made` : 'Voices ready');
+  return { lines, failed, error };
 }
 
 /** Your own recording or file for one line (instead of the made voice). */
