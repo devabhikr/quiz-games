@@ -1,0 +1,168 @@
+/**
+ * The timeline at the bottom: one coloured block per intro, round and ending,
+ * in video order. Click a block to edit it, drag it to move it, click the
+ * strip to jump the preview there. The thin marks inside a round are its
+ * questions.
+ */
+import { useMemo, useRef, useState } from 'react';
+import { readyCards, type Block, type QuizProject, type TemplateId } from '../model';
+import { COMING_SOON, TEMPLATES, templateOf } from '../templates';
+import type { QuizTimeline } from '../timeline';
+import { dropIndex, stripLayout } from './layout';
+import { clock } from './util';
+
+interface Props {
+  p: QuizProject;
+  tl: QuizTimeline;
+  time: number;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onSeek: (t: number) => void;
+  onMove: (from: number, to: number) => void;
+  onAdd: (template: TemplateId) => void;
+}
+
+const ZOOMS = [2, 4, 8, 14, 24];
+
+function blockProblem(b: Block): string {
+  if (b.template === 'gk4' && !readyCards(b).length) return 'No questions ready yet';
+  if (b.template !== 'gk4' && !b.lines.some((l) => l.text.trim())) return 'No lines';
+  return '';
+}
+
+export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAdd }: Props) {
+  const [zoom, setZoom] = useState(1);
+  const [menu, setMenu] = useState(false);
+  const [drag, setDrag] = useState<{ from: number; dx: number; to: number } | null>(null);
+  const press = useRef<{ i: number; x0: number; moved: boolean; id: number } | null>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const strip = useMemo(() => stripLayout(tl.spans, ZOOMS[zoom]), [tl.spans, zoom]);
+  const px = strip.toX(time);
+
+  const localX = (clientX: number) => {
+    const el = track.current!;
+    return clientX - el.getBoundingClientRect().left + el.scrollLeft - 12;
+  };
+
+  return (
+    <div className="tl">
+      <div className="tl-bar">
+        <div className="tl-add">
+          <button type="button" className="btn primary" data-testid="tl-add" onClick={() => setMenu((m) => !m)}>
+            + Add block
+          </button>
+          {menu && (
+            <div className="tl-menu" role="menu">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    onAdd(t.id);
+                  }}
+                >
+                  <span className="tl-dot" style={{ background: t.colour }} />
+                  <span>
+                    <b>{t.name}</b>
+                    <small>{t.about}</small>
+                  </span>
+                </button>
+              ))}
+              <div className="tl-menu-soon">Coming next: {COMING_SOON.join(', ')}</div>
+            </div>
+          )}
+        </div>
+        <span className="tl-time">
+          {clock(time)} / {clock(tl.duration)}
+        </span>
+        <span className="qz-muted tl-count">
+          {p.blocks.length} blocks · {tl.count} questions
+        </span>
+        <div className="qz-grow" />
+        <button type="button" className="btn icon" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0}>
+          −
+        </button>
+        <button type="button" className="btn icon" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1}>
+          +
+        </button>
+      </div>
+      <div
+        className="tl-track"
+        ref={track}
+        data-testid="tl-track"
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('.tl-block')) return;
+          onSeek(strip.toTime(localX(e.clientX)));
+        }}
+      >
+        <div className="tl-inner" style={{ width: strip.width + 24 }}>
+          {p.blocks.map((b, i) => {
+            const at = strip.blocks[i];
+            if (!at) return null;
+            const tpl = templateOf(b.template);
+            const problem = blockProblem(b);
+            const dragging = drag?.from === i;
+            // While dragging, the others make room for the dragged block.
+            let shift = 0;
+            if (drag && !dragging) {
+              const w = strip.blocks[drag.from].w + 4;
+              if (i > drag.from && i <= drag.to) shift = -w;
+              if (i < drag.from && i >= drag.to) shift = w;
+            }
+            const scenes = tl.scenes.filter((s) => s.block === i);
+            return (
+              <div
+                key={b.id}
+                className={`tl-block${selected === b.id ? ' on' : ''}${dragging ? ' dragging' : ''}${problem ? ' warn' : ''}`}
+                data-testid={`tl-block-${i}`}
+                style={{ left: at.x + 12, width: at.w, transform: `translateX(${dragging ? drag.dx : shift}px)`, ['--c' as string]: tpl.colour }}
+                title={problem || `${tpl.name}: click to edit, drag to move`}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  press.current = { i, x0: e.clientX, moved: false, id: e.pointerId };
+                }}
+                onPointerMove={(e) => {
+                  const pr = press.current;
+                  if (!pr || pr.i !== i) return;
+                  const dx = e.clientX - pr.x0;
+                  if (!pr.moved && Math.abs(dx) < 6) return;
+                  pr.moved = true;
+                  setDrag({ from: i, dx, to: dropIndex(strip.blocks, i, at.x + at.w / 2 + dx) });
+                }}
+                onPointerUp={() => {
+                  const pr = press.current;
+                  press.current = null;
+                  if (!pr) return;
+                  if (pr.moved && drag) {
+                    if (drag.to !== drag.from) onMove(drag.from, drag.to);
+                  } else {
+                    onSelect(b.id);
+                    if (at.end > at.start) onSeek(at.start + Math.min(1.5, (at.end - at.start) / 2));
+                  }
+                  setDrag(null);
+                }}
+                onPointerCancel={() => {
+                  press.current = null;
+                  setDrag(null);
+                }}
+              >
+                {scenes.slice(1).map((s) => (
+                  <span key={s.start} className="tl-mark" style={{ left: ((s.start - at.start) / Math.max(0.001, at.end - at.start)) * at.w }} />
+                ))}
+                <span className="tl-name">
+                  {tpl.kind === 'round' ? `${tpl.name}` : tpl.name}
+                  {problem && <span className="tl-warn"> !</span>}
+                </span>
+                <span className="tl-sum">{tpl.summary(b as never)}</span>
+                <span className="tl-len">{clock(at.end - at.start)}</span>
+              </div>
+            );
+          })}
+          <div className="tl-head" style={{ left: px + 12 }} data-testid="tl-head" />
+        </div>
+      </div>
+    </div>
+  );
+}

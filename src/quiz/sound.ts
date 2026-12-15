@@ -7,8 +7,7 @@ import { loadSource } from '@/services/audio/audioSources';
 import { SAMPLE_RATE } from '@/services/audio/builtinSounds';
 import { speak, type Progress } from '@/services/story/piper';
 import { ENV_RATE, voiceKey, type QuizProject, type VoiceClip } from './model';
-import { voiceLines } from './timeline';
-import type { SoundClip } from './timeline';
+import { buildTimeline, type SoundClip, type VoiceLine } from './timeline';
 
 /** How much quieter music gets while the voice talks. */
 const DUCK = 0.35;
@@ -130,32 +129,35 @@ export function loudness(buf: AudioBuffer): number[] {
   return out.map((v) => Math.round(Math.min(1, v / (peak * 0.7)) * 100) / 100);
 }
 
+/** Every line the hosts say in the video (each host with its own voice). */
+export const voiceLines = (p: QuizProject): VoiceLine[] => buildTimeline(p).lines;
+
 /** Lines whose voice is not made yet. */
-export function missingLines(p: QuizProject) {
-  return voiceLines(p).filter((l) => !p.voice.lines[voiceKey(p.voice.voice, l.text)]);
+export function missingLines(p: QuizProject, lines = voiceLines(p)) {
+  return lines.filter((l) => !p.voice.lines[voiceKey(l.voice, l.text)]);
 }
 
 /**
  * Makes every missing voice line, one by one. Lines that are no longer in the
- * quiz are dropped. `onLine` reports each finished line (so it can be saved
+ * video are dropped. `onLine` reports each finished line (so it can be saved
  * as it goes).
  */
 export async function makeVoices(p: QuizProject, onStep: (done: number, total: number, note: string) => void, onLine: (lines: QuizProject['voice']['lines']) => void, signal?: AbortSignal) {
   const wanted = voiceLines(p);
-  const keys = new Set(wanted.map((l) => voiceKey(p.voice.voice, l.text)));
+  const keys = new Set(wanted.map((l) => voiceKey(l.voice, l.text)));
   const lines: QuizProject['voice']['lines'] = {};
   for (const [k, v] of Object.entries(p.voice.lines)) if (keys.has(k)) lines[k] = v;
-  const todo = wanted.filter((l) => !lines[voiceKey(p.voice.voice, l.text)]);
+  const todo = wanted.filter((l) => !lines[voiceKey(l.voice, l.text)]);
   const download: Progress = (loaded, total) => onStep(0, todo.length, total ? `Downloading the voice once: ${Math.round((loaded / total) * 100)}%` : 'Downloading the voice once…');
   for (let i = 0; i < todo.length; i++) {
     if (signal?.aborted) break;
     const l = todo[i];
-    onStep(i, todo.length, `Making line ${i + 1} of ${todo.length}`);
-    const blob = await speak(p.voice.voice, l.text, i === 0 ? download : undefined);
+    onStep(i, todo.length, `Making line ${i + 1} of ${todo.length} (${l.who === 'zubo' ? 'Zubo' : 'Dinko'})`);
+    const blob = await speak(l.voice, l.text, download);
     const src = await blobToDataUrl(blob);
     const buf = await loadSource(src);
     const clip: VoiceClip = { src, length: Math.round(buf.duration * 1000) / 1000, env: loudness(buf) };
-    lines[voiceKey(p.voice.voice, l.text)] = clip;
+    lines[voiceKey(l.voice, l.text)] = clip;
     onLine({ ...lines });
   }
   onStep(todo.length, todo.length, 'Voices ready');

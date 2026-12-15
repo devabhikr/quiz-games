@@ -330,18 +330,589 @@ select {
   padding: 0 10px;
   line-height: 22px;
 }
+.btn.icon {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.btn.on {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+.btn.icon.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.qz-title {
+  width: 260px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------- editor layout */
+.ed {
+  height: 100vh;
+  overflow: hidden;
+}
+.ed-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(360px, 460px) 1fr;
+  min-height: 0;
+}
+.ed-side {
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+.ed-stage {
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ed-stage .qz-preview,
+.ed-stage .qz-export {
+  width: 100%;
+  max-width: 1100px;
+}
+.ed-stage .qz-preview canvas,
+.ed-stage .qz-controls {
+  max-width: none;
+}
+.ed-voice-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------- side panel */
+.bp section {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bp h3 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+.bp-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  border-top: 3px solid var(--c, var(--accent));
+}
+.bp-head > div:not(.qz-grow) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bp-head small {
+  color: var(--text-2);
+}
+.bp-head .tl-dot {
+  background: var(--c);
+}
+.bp-nums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.num {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.num-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  padding: 2px;
+}
+.num-box b {
+  color: var(--text);
+  font-size: 15px;
+}
+.num-box .btn {
+  border: 0;
+  height: 28px;
+  width: 28px;
+  background: transparent;
+}
+.bp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border-2);
+  border-radius: 99px;
+  background: var(--panel-2);
+  cursor: pointer;
+}
+.toggle-knob {
+  width: 30px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--panel-3);
+  position: relative;
+  transition: background 0.15s;
+}
+.toggle-knob::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #cfd2dc;
+  transition: transform 0.15s;
+}
+.toggle.on .toggle-knob {
+  background: var(--ok);
+}
+.toggle.on .toggle-knob::after {
+  transform: translateX(12px);
+  background: #fff;
+}
+.seg {
+  display: flex;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.seg button {
+  flex: 1;
+  height: 32px;
+  border: 0;
+  background: var(--panel-2);
+  cursor: pointer;
+  font-weight: 600;
+}
+.seg button + button {
+  border-left: 1px solid var(--border-2);
+}
+.seg button.on {
+  background: var(--accent);
+  color: #fff;
+}
+.seg button.on.easy {
+  background: #22a06b;
+}
+.seg button.on.medium {
+  background: #d9822b;
+}
+.seg button.on.hard {
+  background: #d6455d;
+}
+
+/* --------------------------------------------------------- hosts' lines */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.line input {
+  flex: 1;
+  min-width: 0;
+}
+.line-who {
+  width: 64px;
+  flex: none;
+  height: 30px;
+  border-radius: 99px;
+  border: 0;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+}
+.line.zubo .line-who {
+  background: #2f4a8a;
+}
+.line.dinko .line-who {
+  background: #2f8a4a;
+}
+
+/* -------------------------------------------------------- question cards */
+.qc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qc-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qc-paste textarea {
+  min-height: 140px;
+  font: 12px/1.5 ui-monospace, monospace;
+  resize: vertical;
+}
+.qc {
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-left: 4px solid var(--ok);
+  border-radius: 10px;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qc.qc-bad {
+  border-left-color: var(--warn);
+}
+.qc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.qc-head .btn.icon {
+  width: 26px;
+  height: 26px;
+}
+.qc-time select {
+  height: 26px;
+}
+.qc-top {
+  display: flex;
+  gap: 8px;
+}
+.qc-q {
+  flex: 1;
+  min-height: 64px;
+  resize: vertical;
+  font-size: 14px;
+  font-weight: 600;
+}
+.qc-pic {
+  width: 92px;
+  height: 72px;
+  flex: none;
+  border: 2px dashed var(--border-2);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.qc-pic.over,
+.qc-opt.over {
+  border-color: var(--accent);
+  background: rgba(124, 92, 255, 0.15);
+}
+.qc-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.qc-x {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  cursor: pointer;
+  line-height: 1;
+}
+.qc-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.qc-opt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 2px solid var(--border-2);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 3px;
+  cursor: pointer;
+}
+.qc-opt.right {
+  border-color: var(--ok);
+  background: rgba(60, 207, 145, 0.14);
+}
+.qc-opt input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 4px;
+}
+.qc-letter {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 6px;
+  border: 0;
+  background: var(--panel-3);
+  font-weight: 800;
+  cursor: pointer;
+}
+.qc-opt.right .qc-letter {
+  background: var(--ok);
+  color: #10251b;
+}
+.qc-optpic {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px dashed var(--border-2);
+  border-radius: 6px;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  color: var(--text-2);
+}
+.qc-optpic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.qc-explain {
+  width: 100%;
+}
+.qc-explain.off {
+  opacity: 0.45;
+}
+.qc-add {
+  justify-content: center;
+  border-style: dashed;
+}
+
+/* ----------------------------------------------------------- timeline */
+.tl {
+  flex: none;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  user-select: none;
+}
+.tl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+}
+.tl-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.tl-add {
+  position: relative;
+}
+.tl-menu {
+  position: absolute;
+  bottom: 36px;
+  left: 0;
+  z-index: 10;
+  width: 320px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tl-menu button {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.tl-menu button:hover {
+  background: var(--panel-3);
+}
+.tl-menu button > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.tl-menu small,
+.tl-menu-soon {
+  color: var(--text-2);
+}
+.tl-menu-soon {
+  padding: 6px 8px 4px;
+  font-size: 12px;
+  border-top: 1px solid var(--border);
+}
+.tl-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  margin-top: 3px;
+}
+.tl-track {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 8px;
+  touch-action: pan-x;
+}
+.tl-inner {
+  position: relative;
+  height: 76px;
+  min-width: 100%;
+  background: repeating-linear-gradient(90deg, transparent 0 59px, rgba(255, 255, 255, 0.04) 59px 60px);
+}
+.tl-block {
+  position: absolute;
+  top: 6px;
+  height: 64px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 30%, var(--panel-2));
+  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.15s;
+}
+.tl-block.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--c);
+}
+.tl-block.dragging {
+  transition: none;
+  z-index: 5;
+  cursor: grabbing;
+  opacity: 0.9;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.tl-block.warn {
+  border-style: dashed;
+}
+.tl-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-warn {
+  color: var(--warn);
+}
+.tl-sum,
+.tl-len {
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-len {
+  margin-top: auto;
+}
+.tl-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.tl-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ff4d6d;
+  pointer-events: none;
+  z-index: 6;
+}
+.tl-head::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top-color: #ff4d6d;
+}
+
+/* --------------------------------------------------- phone and tablet */
+/* On a narrow screen: preview, then the timeline, then the block editor. */
 @media (max-width: 900px) {
-  .qz-main {
-    flex-direction: column-reverse;
-  }
-  .qz-side {
-    width: 100%;
-    border-right: 0;
-  }
-  .qz {
+  .ed {
     height: auto;
+    min-height: 100vh;
+    overflow: visible;
   }
-  .qz-main {
-    min-height: auto;
+  .ed-main {
+    display: contents;
+  }
+  .ed > .qz-top {
+    order: 0;
+  }
+  .ed-stage {
+    order: 1;
+    padding: 8px;
+  }
+  .ed > .tl {
+    order: 2;
+  }
+  .ed-side {
+    order: 3;
+    border-right: 0;
+    overflow: visible;
+  }
+  .qz-title {
+    width: 100%;
+    order: 5;
+  }
+  .bp-nums {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tl-menu {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: auto;
+    top: 20vh;
+    width: auto;
   }
 }

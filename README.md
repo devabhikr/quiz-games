@@ -1,6 +1,6 @@
 # Quiz Games
 
-Make quiz videos for YouTube in the browser: paste the questions, add pictures, pick a voice and a mascot, watch the preview, then export an MP4 or WebM video. No server, no sign-in.
+Make long quiz videos for YouTube in the browser with a timeline editor: put ready blocks in order (intro, game rounds, ending), fill in the question cards, watch the preview, then export an MP4 or WebM video. No server, no sign-in.
 
 Live (once GitHub Pages is on): https://devabhikr.github.io/quiz-games/
 
@@ -15,30 +15,37 @@ npm run dev
 
 Then open the link it prints. Other commands: `npm test` (tests), `npm run build` (the site in `dist/`), `npm run preview` (open the built site).
 
-## Make a video (game 1: 4-option GK)
+## Make a video
 
-1. Paste the questions, one per row, with tabs (from Google Sheets or Excel) or commas: `round, question, A, B, C, D, answer, picture`. The round is easy, medium or hard (or 1, 2, 3, or आसान, मध्यम, कठिन). The answer is a letter, a number or the option's text. "Sample questions" fills in an example.
-2. Drop pictures. A picture is matched to a question by its file name (`mona lisa.jpg` for the picture `mona lisa`). With no picture name, the right answer's name is used.
-3. Pick the title, two colours, an optional background picture, the thinking time and music.
-4. Voice: pick English or Hindi and a voice, then "Make voices". The scenes stretch to fit each line. (The "PC voice" needs ProDraw's voice helper running on your computer.)
-5. Mascot: the built-in character is made of parts. Replace any part with your own PNG (400 × 400, the same place for every part): body, eyes, closed eyes, 3 mouths (closed, half, open; picked by how loud the voice is), the arm (it turns around the shoulder point to wave) and the thumbs-up arm.
-6. Press Play to watch, then Export (MP4 or WebM, 720p or 1080p).
+The page is a small video editor, like Filmora but with no keyframes: every block is a ready template that already has its animations, sounds and transitions.
 
-Quizzes are saved in the browser.
+- **Preview** (top): Play, pause and drag the time bar. Space plays and pauses.
+- **Timeline** (bottom): one coloured block for the intro, each game round and the ending. Click a block to edit it, drag it to move it, click the strip to jump there. "+ Add block" adds an intro, a round or an ending after the block you picked.
+- **Block settings** (left): for a round: easy, medium or hard, the timer, the pause before the answer, the number of questions, "Explain the answer" and "Dinko guesses (wrong)". Every block: "Hosts read it aloud" and "Music". The intro and ending: what Zubo and Dinko say, line by line (tap a name to switch who says it).
+- **Question cards**: one card per question. Type the question and the options, then tap the right option: it turns green. Drop, paste or click to add a picture to the question or to an option. "Paste a list" (or pasting into a question) turns many questions into cards at once, from Google Sheets or Excel rows (question, A, B, C, D, answer, explanation) or from plain text with a * or ✓ on the right option or an "Answer: B" line. A card that is not finished is left out of the video and says what it needs.
+- **Video settings** (top right): background colours or picture, music, language, each host's voice ("Make voices" makes them on this computer, free), and the hosts' parts.
+
+Zubo (the smart penguin) and Dinko (the goofy baby dino) are simple stand-in drawings made of parts. Replace any part with your own PNG (all the same size, for example 400 × 400): body, eyes, closed eyes, 3 mouths (closed, half, open; picked by how loud the voice is), the arm (it turns around the shoulder point to wave) and the thumbs-up arm. Before voices are made, the hosts mime their lines at a guessed speed.
+
+Export makes an MP4 (or WebM) at 720p or 1080p. Videos are saved in the browser; older quizzes made with the question sheet open as blocks.
 
 ## Where the code is
 
-- `src/quiz/` the quiz maker: `model.ts` (project, sheet, game list), `timeline.ts` (scenes and timing), `render.ts` (draws each frame), `mascot.ts`, `sound.ts` (voice, effects, music), `storage.ts`, `QuizApp.tsx` (the page).
+- `src/quiz/templates/` one file per block template: `intro.ts`, `gk4.ts` (4-option GK round), `outro.ts`. Each says how its block is timed (`build`) and drawn (`draw`). `index.ts` lists them.
+- `src/quiz/draw/` drawing helpers shared by the templates (`kit.ts`) and the hosts (`hosts.ts`).
+- `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`.
+- `src/quiz/model.ts` (the project, blocks, cards, pasting a list), `timeline.ts` (lays the blocks out in time), `render.ts` (draws a frame), `talk.ts` (mouth movement), `mascot.ts`, `sound.ts` (voices, effects, music), `storage.ts`, `QuizApp.tsx` (the page).
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
 - `public/sounds/music/` background music (made from CC0 instrument recordings).
 
 ## Add a game
 
-Each quiz format (emoji guess, guess the animal, true or false and so on) is its own game.
+Each quiz format (true or false, A vs B, guess the animal, odd one out, emoji guess…) is its own template file.
 
-1. Add its id to `QuizGame` and its name to `GAMES` in `src/quiz/model.ts`.
-2. Give it its own scenes in `timeline.ts` and its own drawing in `render.ts` (or new files next to them), picked by `project.game`.
-3. Add tests to `src/quiz/quiz.test.ts`.
+1. Add its block type (with its own settings) to `Block` and its id to `TemplateId` in `src/quiz/model.ts`.
+2. Copy `src/quiz/templates/gk4.ts` to a new file and change `build` (what happens when) and `draw` (how it looks).
+3. Add it to `TEMPLATES` in `src/quiz/templates/index.ts`; it then shows in "+ Add block". Give it a settings and content panel in `src/quiz/editor/BlockPanel.tsx`.
+4. Add tests to `src/quiz/quiz.test.ts`.
 
 ## Put it online (GitHub Pages)
 
