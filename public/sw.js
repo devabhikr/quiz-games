@@ -1,10 +1,11 @@
 /* Quiz Games service worker: lets the app open with no internet after the first visit.
- * The page: network first (so updates arrive), cached copy when offline.
+ * The page: network first, skipping the browser's own cache (so a new version
+ * shows the moment it is published), cached copy when offline.
  * Files: cached copy first, refreshed in the background.
  * Caches are shared by every app on devabhikr.github.io, so this one only ever
  * deletes its own old caches (names starting with "quiz-games-"). */
 const PREFIX = 'quiz-games-';
-const CACHE = PREFIX + 'v1';
+const CACHE = PREFIX + 'v2';
 const MUSIC = ['calm-harp', 'cartoon-march', 'playful-pizzicato', 'sleepy-music-box', 'sunny-marimba'].map((n) => `./sounds/music/${n}.mp3`);
 
 self.addEventListener('install', (e) => {
@@ -27,7 +28,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           const copy = res.clone();
           if (res.ok) caches.open(CACHE).then((c) => c.put('./', copy));

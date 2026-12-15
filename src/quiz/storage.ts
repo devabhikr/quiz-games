@@ -2,6 +2,7 @@
  * Saves quiz projects in the browser (IndexedDB), in their own database.
  */
 import { fixProject, type QuizProject } from './model';
+import { gamesIn, type SavedQuiz } from './starters';
 
 const DB = 'quiz-games';
 const STORE = 'projects';
@@ -41,9 +42,16 @@ export async function loadQuiz(id: string): Promise<QuizProject | null> {
   return p ? fixProject(p) : null;
 }
 
-export async function listQuizzes(): Promise<{ id: string; title: string; updated: number }[]> {
+export async function listQuizzes(): Promise<SavedQuiz[]> {
   const all = await run<QuizProject[]>('readonly', (s) => s.getAll());
-  return all.map((p) => ({ id: p.id, title: p.title, updated: p.updated })).sort((a, b) => b.updated - a.updated);
+  const games = (p: QuizProject) => {
+    try {
+      return gamesIn(fixProject(p));
+    } catch {
+      return [];
+    }
+  };
+  return all.map((p) => ({ id: p.id, title: p.title, updated: p.updated, games: games(p) })).sort((a, b) => b.updated - a.updated);
 }
 
 export async function deleteQuiz(id: string): Promise<void> {

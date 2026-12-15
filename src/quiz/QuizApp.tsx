@@ -10,13 +10,15 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
-import { blockPictures, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, blankProject, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
+import { blockPictures, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
 import { buildTimeline, sceneAt, type QuizTimeline } from './timeline';
 import { drawFrame, H, W, type Assets } from './render';
 import type { Img } from './mascot';
 import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
+import { gamesIn, savedLabel, startProject, type SavedQuiz } from './starters';
+import { GamePicker } from './editor/GamePicker';
 import { questionCount, templateOf } from './templates';
 import type { QuestionData } from './templates/gk4';
 import { Timeline } from './editor/Timeline';
@@ -183,7 +185,8 @@ function useVoiceMaker(p: QuizProject | null, tl: QuizTimeline | null, update: U
 
 export function QuizApp() {
   const [p, setP] = useState<QuizProject | null>(null);
-  const [saved, setSaved] = useState<{ id: string; title: string; updated: number }[]>([]);
+  const [saved, setSaved] = useState<SavedQuiz[]>([]);
+  const [picker, setPicker] = useState(false);
   const [note, setNote] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [time, setTime] = useState(0);
@@ -206,7 +209,7 @@ export function QuizApp() {
       // Keep the list of saved videos up to date here: reading every saved video
       // back (with all its voices and pictures) after each save slowed the whole app.
       saveQuiz(p)
-        .then(() => setSaved((list) => [{ id: p.id, title: p.title, updated: p.updated }, ...list.filter((x) => x.id !== p.id)]))
+        .then(() => setSaved((list) => [{ id: p.id, title: p.title, updated: p.updated, games: gamesIn(p) }, ...list.filter((x) => x.id !== p.id)]))
         .catch(() => setNote('Could not save in this browser (storage may be full).'));
     }, 600);
     return () => clearTimeout(t);
@@ -298,21 +301,18 @@ export function QuizApp() {
             }
           }}
         >
-          {!saved.some((s) => s.id === p.id) && <option value={p.id}>{p.title || 'Quiz'}</option>}
+          {!saved.some((s) => s.id === p.id) && <option value={p.id}>{savedLabel({ title: p.title, games: gamesIn(p), updated: p.updated })}</option>}
           {saved.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.title || 'Quiz'}
+              {savedLabel(s)}
             </option>
           ))}
         </select>
         <button
           type="button"
           className="btn"
-          onClick={() => {
-            const sample = confirm('Start with sample questions?\n\nOK = with samples, Cancel = empty cards.');
-            setP(sample ? newProject(newId()) : blankProject(newId()));
-            setSelected(null);
-          }}
+          onClick={() => setPicker(true)}
+          data-testid="new-video"
         >
           New
         </button>
@@ -332,6 +332,16 @@ export function QuizApp() {
           Delete
         </button>
       </header>
+      {picker && (
+        <GamePicker
+          onClose={() => setPicker(false)}
+          onPick={(kind, sample) => {
+            setPicker(false);
+            setP(startProject(newId(), kind, sample));
+            setSelected(null);
+          }}
+        />
+      )}
       {note && (
         <div className="qz-note" onClick={() => setNote('')}>
           {note}
