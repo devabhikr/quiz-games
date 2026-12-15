@@ -14,15 +14,26 @@ export type Img = CanvasImageSource & { width: number; height: number };
 export type MakeCanvas = (w: number, h: number) => HTMLCanvasElement;
 
 export const S = 400;
-/** Built-in parts are drawn on a 400 × 400 grid but stored 3× bigger, so the hosts stay sharp in 4K. */
-export const SHARP = 3;
 export const INK = '#1d2b53';
 
-/** A 400 × 400 part drawn by code (stored at 1200 × 1200). */
+/**
+ * A canvas maker that makes `sharp` times bigger canvases, already scaled, so
+ * parts drawn on the 400 × 400 grid come out bigger. The preview uses 1 (light);
+ * a 4K export uses 3 so the hosts stay sharp.
+ */
+export function sharpMaker(make: MakeCanvas, sharp: number): MakeCanvas {
+  if (sharp === 1) return make;
+  return (w, h) => {
+    const cv = make(Math.round(w * sharp), Math.round(h * sharp));
+    cv.getContext('2d')!.scale(sharp, sharp);
+    return cv;
+  };
+}
+
+/** A 400 × 400 part drawn by code. */
 export function draw(make: MakeCanvas, f: (c: CanvasRenderingContext2D) => void): Img {
-  const cv = make(S * SHARP, S * SHARP);
+  const cv = make(S, S);
   const c = cv.getContext('2d')!;
-  c.scale(SHARP, SHARP);
   c.lineJoin = 'round';
   c.lineCap = 'round';
   f(c);

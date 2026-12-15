@@ -300,6 +300,14 @@ async function jobSound(job: FrameJob, backend: VideoEncoderBackend, signal?: Ab
 }
 
 /** Renders every frame at its exact time (and the sound) into a WebM or MP4 blob. Abort with the signal. */
+/** Gives the page one turn (clicks, drawing) without the 4 ms wait of setTimeout. */
+const breathe = () =>
+  new Promise<void>((res) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => res();
+    ch.port2.postMessage(0);
+  });
+
 export async function exportFrames(job: FrameJob, onProgress: (p: ExportProgress) => void, signal?: AbortSignal): Promise<VideoResult> {
   const { width, height, fps } = job;
   const frames = Math.max(1, Math.round(job.duration * fps));
@@ -315,12 +323,18 @@ export async function exportFrames(job: FrameJob, onProgress: (p: ExportProgress
   out.width = width;
   out.height = height;
   const frameUs = 1e6 / fps;
+  let lastBreath = performance.now();
   try {
     for (let i = 0; i < frames; i++) {
       if (signal?.aborted) throw new ExportCancelled();
       await job.drawFrame(out, i / fps);
       await backend.addFrame(out, i * frameUs, frameUs, i % (fps * 2) === 0);
-      onProgress({ frame: i + 1, frames, phase: 'rendering' });
+      // Let the page answer clicks and draw now and then, so a long (4K) export never freezes it.
+      if (performance.now() - lastBreath > 30) {
+        await breathe();
+        lastBreath = performance.now();
+        onProgress({ frame: i + 1, frames, phase: 'rendering' });
+      }
     }
     onProgress({ frame: frames, frames, phase: 'finishing' });
     const blob = await backend.finish(frames * (1000 / fps));

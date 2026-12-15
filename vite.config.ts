@@ -6,6 +6,8 @@ export default defineConfig({
   // Relative paths so the build works from any folder (GitHub Pages serves it at /quiz-games/).
   base: './',
   plugins: [react()],
+  // The voice worker loads the voice runtime with import(), which needs a module worker.
+  worker: { format: 'es' },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 } as never);
