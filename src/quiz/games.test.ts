@@ -79,3 +79,32 @@ describe('every game template', () => {
     expect(() => buildTimeline(projectWith(b))).not.toThrow();
   });
 });
+
+describe('Guess the animal', () => {
+  it('pastes a name with clues, and an explanation line', async () => {
+    const { animalSpec } = await import('./templates/animal');
+    const { cards, problems } = parseGameList(['Zebra - I have stripes - I look like a horse', 'Explanation: No two zebras are the same.', 'Owl\tI hoot\tI fly at night\tI have big eyes'].join('\n'), animalSpec);
+    expect(problems).toEqual([]);
+    expect(cards.map((c) => [c.answer, c.items.map((i) => i.text)])).toEqual([
+      ['Zebra', ['I have stripes', 'I look like a horse']],
+      ['Owl', ['I hoot', 'I fly at night', 'I have big eyes']],
+    ]);
+    expect(cards[0].explanation).toBe('No two zebras are the same.');
+  });
+
+  it('needs a name, and a clue or a picture', async () => {
+    const { animalSpec } = await import('./templates/animal');
+    expect(animalSpec.problem(newGameCard({ items: [{ text: 'I hoot', picture: null }] }))).toBe("Type the animal's name.");
+    expect(animalSpec.problem(newGameCard({ answer: 'Owl' }))).toBe('Add a clue or a picture.');
+    expect(animalSpec.problem(newGameCard({ answer: 'Owl', picture: 'x' }))).toBe('');
+  });
+
+  it('reads the clues, and Dinko never guesses the right animal', async () => {
+    const { sillyGuess } = await import('./templates/animal');
+    const b = newGame('animal', 'easy', [newGameCard({ answer: 'Elephant', items: [{ text: 'I have a trunk', picture: null }] })], 6);
+    const lines = buildTimeline(projectWith(b)).lines.map((l) => l.text);
+    expect(lines).toContain('Guess the animal! I have a trunk.');
+    expect(lines).toContain("It's an elephant!");
+    for (let n = 0; n < 6; n++) expect(sillyGuess('Cat', 'en', n).toLowerCase()).not.toContain('cat!');
+  });
+});
