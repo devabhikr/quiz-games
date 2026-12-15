@@ -433,7 +433,34 @@ select {
 .bp-head small {
   color: var(--text-2);
 }
-.bp-head .tl-dot {
+.bp-head .tl-menu-head {
+  padding: 8px 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.tl-menu-head + button,
+.tl-menu-head:first-child {
+  margin-top: 0;
+}
+.tl-menu-head:not(:first-child) {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+.tl-menu button.tl-menu-game {
+  align-items: center;
+}
+.tl-menu-thumb {
+  width: 96px;
+  height: 54px;
+  flex: none;
+  border-radius: 5px;
+  object-fit: cover;
+  display: block;
+}
+.tl-dot {
   background: var(--c);
 }
 .bp-nums {
@@ -755,7 +782,7 @@ select {
   bottom: 36px;
   left: 0;
   z-index: 10;
-  width: 320px;
+  width: 400px;
   background: var(--panel-2);
   border: 1px solid var(--border-2);
   border-radius: 10px;
@@ -763,6 +790,8 @@ select {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
+  max-height: min(72vh, 640px);
+  overflow-y: auto;
   gap: 2px;
 }
 .tl-menu button {
@@ -924,8 +953,9 @@ select {
     left: 8px;
     right: 8px;
     bottom: auto;
-    top: 20vh;
+    top: 8vh;
     width: auto;
+    max-height: 84vh;
   }
 }
 
@@ -998,4 +1028,106 @@ select {
 }
 .gc-pic {
   width: 120px;
+}
+
+/* The game picker that "New" opens. */
+.gp-back {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4vh 12px;
+  overflow-y: auto;
+}
+.gp {
+  width: min(980px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.gp-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.gp-head h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.gp-head p {
+  margin: 0;
+}
+.gp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.gp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.gp-card:hover,
+.gp-card:focus-visible {
+  border-color: var(--accent);
+  background: var(--panel-3);
+  outline: none;
+}
+.gp-card small {
+  color: var(--text-2);
+}
+.gp-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+  margin-bottom: 4px;
+}
+.gp-sample {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+@media (max-width: 520px) {
+  .gp-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gp-card small {
+    display: none;
+  }
+}
+
+/* "A new version is ready" bar (shown by main.tsx). */
+.qz-update {
+  position: fixed;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px 8px 14px;
+  background: var(--panel-3);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  max-width: calc(100% - 20px);
 }

@@ -7,6 +7,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { isRound, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
 import { COMING_SOON, TEMPLATES, templateOf } from '../templates';
+import { GameThumb } from './GamePicker';
 import type { QuizTimeline } from '../timeline';
 import { dropIndex, stripLayout } from './layout';
 import { clock } from './util';
@@ -55,7 +56,27 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
           </button>
           {menu && (
             <div className="tl-menu" role="menu">
-              {TEMPLATES.map((t) => (
+              <div className="tl-menu-head">Game rounds</div>
+              {TEMPLATES.filter((t) => t.id !== 'intro' && t.id !== 'outro').map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="menuitem"
+                  className="tl-menu-game"
+                  onClick={() => {
+                    setMenu(false);
+                    onAdd(t.id);
+                  }}
+                >
+                  <GameThumb kind={t.id} className="tl-menu-thumb" />
+                  <span>
+                    <b>{t.name}</b>
+                    <small>{t.about}</small>
+                  </span>
+                </button>
+              ))}
+              <div className="tl-menu-head">Intro and ending</div>
+              {TEMPLATES.filter((t) => t.id === 'intro' || t.id === 'outro').map((t) => (
                 <button
                   key={t.id}
                   type="button"
