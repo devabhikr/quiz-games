@@ -133,3 +133,22 @@ describe('Emoji word', () => {
     expect(questions(b)[0].times.options).toHaveLength(3);
   });
 });
+
+describe('A vs B pictures', () => {
+  it('pastes a question with two names, * marks the right one', async () => {
+    const { avbSpec } = await import('./templates/avb');
+    const { cards } = parseGameList('Which is fastest? - Cheetah - Gazelle\nWhich one can fly? | Penguin | Bat*', avbSpec);
+    expect(cards.map((c) => [c.prompt, c.items.map((i) => i.text), c.pick])).toEqual([
+      ['Which is fastest?', ['Cheetah', 'Gazelle'], 0],
+      ['Which one can fly?', ['Penguin', 'Bat'], 1],
+    ]);
+  });
+
+  it('reads both names, and Dinko shouts the wrong one', () => {
+    const b = newGame('avb', 'easy', [newGameCard({ prompt: 'Which one can fly?', items: [{ text: 'Penguin', picture: null }, { text: 'Bat', picture: null }], pick: 1 })], 5);
+    const lines = buildTimeline(projectWith(b)).lines.map((l) => `${l.who}: ${l.text}`);
+    expect(lines).toContain('zubo: Which one can fly? A, Penguin, or B, Bat?');
+    expect(lines).toContain('dinko: A! Penguin! Easy peasy!');
+    expect(lines).toContain("zubo: It's B, Bat!");
+  });
+});
