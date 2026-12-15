@@ -108,3 +108,28 @@ describe('Guess the animal', () => {
     for (let n = 0; n < 6; n++) expect(sillyGuess('Cat', 'en', n).toLowerCase()).not.toContain('cat!');
   });
 });
+
+describe('Emoji word', () => {
+  it('splits emojis, skipping spaces and plus signs', async () => {
+    const { emojisOf, lettersOf } = await import('./templates/emoji');
+    expect(emojisOf('🧊 + 🍦')).toEqual(['🧊', '🍦']);
+    expect(emojisOf('🌧️🎀')).toEqual(['🌧️', '🎀']);
+    expect(emojisOf('👨‍👩‍👧 🏠')).toEqual(['👨‍👩‍👧', '🏠']);
+    expect(lettersOf(' ice  cream ')).toEqual(['I', 'C', 'E', ' ', 'C', 'R', 'E', 'A', 'M']);
+  });
+
+  it('pastes emojis and the word', async () => {
+    const { emojiSpec } = await import('./templates/emoji');
+    const { cards, problems } = parseGameList('🧊 🍦 - Ice cream\n⭐ 🐟 | Starfish | It can grow back an arm.', emojiSpec);
+    expect(problems).toEqual([]);
+    expect(cards.map((c) => [c.prompt, c.answer, c.explanation])).toEqual([
+      ['🧊 🍦', 'Ice cream', ''],
+      ['⭐ 🐟', 'Starfish', 'It can grow back an arm.'],
+    ]);
+  });
+
+  it('pops one part per emoji', () => {
+    const b = newGame('emoji', 'easy', [newGameCard({ prompt: '🧊 🍦 🍓', answer: 'Ice cream' })], 6);
+    expect(questions(b)[0].times.options).toHaveLength(3);
+  });
+});
