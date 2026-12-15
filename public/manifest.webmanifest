@@ -1,0 +1,12 @@
+{
+  "name": "Quiz Games",
+  "short_name": "Quiz Games",
+  "description": "Make quiz videos for YouTube: questions, pictures, voice, mascot, then export a video.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#16171b",
+  "theme_color": "#1e1f24",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
