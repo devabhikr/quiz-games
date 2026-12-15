@@ -5,7 +5,7 @@
  * questions.
  */
 import { useMemo, useRef, useState } from 'react';
-import { readyCards, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
+import { isRound, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
 import { COMING_SOON, TEMPLATES, templateOf } from '../templates';
 import type { QuizTimeline } from '../timeline';
 import { dropIndex, stripLayout } from './layout';
@@ -25,8 +25,8 @@ interface Props {
 const ZOOMS = [2, 4, 8, 14, 24];
 
 function blockProblem(b: Block): string {
-  if (b.template === 'gk4' && !readyCards(b).length) return 'No questions ready yet';
-  if (b.template !== 'gk4' && !b.lines.some((l) => l.text.trim())) return 'No lines';
+  if (isRound(b)) return templateOf(b.template).count?.(b as never) ? '' : 'No questions ready yet';
+  if (!b.lines.some((l) => l.text.trim())) return 'No lines';
   return '';
 }
 
@@ -72,7 +72,7 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
                   </span>
                 </button>
               ))}
-              <div className="tl-menu-soon">Coming next: {COMING_SOON.join(', ')}</div>
+              {COMING_SOON.length > 0 && <div className="tl-menu-soon">Coming next: {COMING_SOON.join(', ')}</div>}
             </div>
           )}
         </div>

@@ -47,7 +47,10 @@ export interface Card {
 }
 
 /** The templates. Each is its own file in `templates/`. */
-export type TemplateId = 'intro' | 'gk4' | 'outro';
+/** The game rounds made from the shared game card (each has its own template file and look). */
+export type GameId = 'tf' | 'avb' | 'odd' | 'emoji' | 'animal' | 'letter' | 'country';
+export const GAME_IDS: GameId[] = ['tf', 'avb', 'odd', 'emoji', 'animal', 'letter', 'country'];
+export type TemplateId = 'intro' | 'gk4' | GameId | 'outro';
 
 interface BlockBase {
   id: string;
@@ -84,7 +87,55 @@ export interface OutroBlock extends BlockBase {
   title: string;
   lines: Line[];
 }
-export type Block = IntroBlock | Gk4Block | OutroBlock;
+/** A picture with a name (an option, a clue, an answer). */
+export interface GameItem {
+  text: string;
+  picture: string | null;
+}
+/**
+ * One question of a game round. Every game uses the same card and its own
+ * template says which parts it uses and what they are called (a True or False
+ * card uses `prompt` for the statement and `truth`; A vs B uses `prompt` for
+ * the question, two `items` and `pick`; and so on).
+ */
+export interface GameCard {
+  id: string;
+  /** The question, statement, emojis or letter. */
+  prompt: string;
+  /** A name to guess (the animal, the word, the country, the different one). */
+  answer: string;
+  picture: string | null;
+  /** A second picture (Spot the odd one: the different one). */
+  picture2: string | null;
+  /** Options, clues or answers with pictures. */
+  items: GameItem[];
+  /** Index of the right item (A vs B). */
+  pick: number;
+  /** True or False: is the statement true? */
+  truth: boolean;
+  /** Said and shown after the answer, when the round's "explanation" is on. */
+  explanation: string;
+  /** Seconds to think for this question; null = the round's timer. */
+  time: number | null;
+}
+export interface GameBlock extends BlockBase {
+  template: GameId;
+  difficulty: Round;
+  cards: GameCard[];
+  /** Seconds to think (the timer). */
+  time: number;
+  /** Seconds of suspense after the timer, before the answer shows. */
+  pause: number;
+  /** Say and show each card's explanation after the answer. */
+  explain: boolean;
+  /** Dinko makes a (wrong) guess before the timer. */
+  dinkoGuess: boolean;
+}
+export type Block = IntroBlock | Gk4Block | GameBlock | OutroBlock;
+/** A game round (any game). */
+export type RoundBlock = Gk4Block | GameBlock;
+export const isGame = (b: Block): b is GameBlock => (GAME_IDS as string[]).includes(b.template);
+export const isRound = (b: Block): b is RoundBlock => b.template === 'gk4' || isGame(b);
 
 /** A made voice line: the sound and how loud it is over time (for the mouths). */
 export interface VoiceClip {
@@ -194,6 +245,13 @@ export function newGk4(difficulty: Round = 'easy', cards: Card[] = [newCard(), n
   return { id: uid(), template: 'gk4', voice: true, music: true, difficulty, cards, time, pause: 0.6, explain: false, dinkoGuess: true };
 }
 
+export function newGameCard(over: Partial<GameCard> = {}): GameCard {
+  return { id: uid(), prompt: '', answer: '', picture: null, picture2: null, items: [], pick: 0, truth: true, explanation: '', time: null, ...over };
+}
+export function newGame(template: GameId, difficulty: Round = 'easy', cards: GameCard[] = [], time = 5): GameBlock {
+  return { id: uid(), template, voice: true, music: true, difficulty, cards, time, pause: 0.6, explain: false, dinkoGuess: true };
+}
+
 const C = (question: string, options: string[], answer: number, explanation = '') => newCard({ question, options, answer, explanation });
 export const SAMPLE_CARDS: Record<Round, () => Card[]> = {
   easy: () => [
@@ -292,6 +350,10 @@ function fixBlock(b: Block): Block {
     const d = newGk4(b.difficulty);
     return { ...d, ...b, cards: (b.cards ?? []).map((c) => ({ ...newCard(), ...c, options: [...(c.options ?? []), '', '', '', ''].slice(0, 4), optionPictures: [...(c.optionPictures ?? []), null, null, null, null].slice(0, 4) })) };
   }
+  if (isGame(b)) {
+    const d = newGame(b.template, b.difficulty);
+    return { ...d, ...b, cards: (Array.isArray(b.cards) ? b.cards : []).map((c) => ({ ...newGameCard(), ...c, truth: typeof c.truth === 'boolean' ? c.truth : true, items: (Array.isArray(c.items) ? c.items : []).map((i) => ({ text: i?.text ?? '', picture: i?.picture ?? null })) })) };
+  }
   if (b.template === 'intro') return { ...newIntro(), ...b, lines: b.lines ?? [] };
   return { ...newOutro(), ...b, lines: b.lines ?? [] };
 }
@@ -318,8 +380,21 @@ export function cardProblem(c: Card): string {
 /** The cards that go into the video. */
 export const readyCards = (b: Gk4Block) => b.cards.filter((c) => !cardProblem(c));
 
-/** How many questions the whole video has (said as {count} in the intro). */
-export const questionCount = (p: Pick<QuizProject, 'blocks'>) => p.blocks.reduce((n, b) => n + (b.template === 'gk4' ? readyCards(b).length : 0), 0);
+/** Every picture a block uses. */
+export function blockPictures(b: Block): string[] {
+  const out: (string | null)[] = [];
+  if (b.template === 'gk4') for (const c of b.cards) out.push(c.picture, ...c.optionPictures);
+  if (isGame(b)) for (const c of b.cards) out.push(c.picture, c.picture2, ...c.items.map((i) => i.picture));
+  return out.filter((x): x is string => !!x);
+}
+
+/** Reads a True/False word (True, T, yes, सच, गलत…); null when it is not one. */
+export function truthWord(word: string): boolean | null {
+  const w = word.trim().replace(/^\(|[.!)]+$/g, '').trim().toLowerCase();
+  if (/^(true|t|yes|y|right|correct|सच|सही|हाँ|हां)$/u.test(w)) return true;
+  if (/^(false|f|no|n|wrong|incorrect|झूठ|गलत|ग़लत|नहीं)$/u.test(w)) return false;
+  return null;
+}
 
 // ------------------------------------------------------------- pasting a list
 

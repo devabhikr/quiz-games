@@ -934,3 +934,68 @@ select {
   font-size: 12px;
   opacity: 0.8;
 }
+
+/* -------------------------------------------------------- game cards */
+.gc-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.gc-field input {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.gc-letter input {
+  flex: none;
+  width: 64px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 900;
+}
+.gc-emoji input {
+  font-size: 26px;
+}
+.gc-truth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.gc-truth button {
+  height: 40px;
+  border-radius: var(--radius);
+  border: 2px solid var(--border-2);
+  background: var(--panel);
+  color: var(--text-2);
+  font-weight: 900;
+  font-size: 15px;
+  cursor: pointer;
+}
+.gc-truth button.yes.on {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: #0d2a17;
+}
+.gc-truth button.no.on {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+}
+.gc-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gc-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.gc-more {
+  align-self: flex-start;
+}
+.gc-pic {
+  width: 120px;
+}

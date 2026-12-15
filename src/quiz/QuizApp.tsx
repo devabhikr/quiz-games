@@ -10,14 +10,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
-import { DEFAULT_SHOULDER, HOST_VOICES, MASCOT_PARTS, MUSIC, newProject, blankProject, questionCount, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
+import { blockPictures, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, blankProject, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
 import { buildTimeline, sceneAt, type QuizTimeline } from './timeline';
 import { drawFrame, H, W, type Assets } from './render';
 import type { Img } from './mascot';
 import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
-import { templateOf } from './templates';
+import { questionCount, templateOf } from './templates';
 import type { QuestionData } from './templates/gk4';
 import { Timeline } from './editor/Timeline';
 import { BlockPanel } from './editor/BlockPanel';
@@ -62,12 +62,7 @@ function useAssets(p: QuizProject | null): LoadedAssets | null {
     if (!p) return '';
     const set = new Set<string>();
     if (p.background) set.add(p.background);
-    for (const b of p.blocks)
-      if (b.template === 'gk4')
-        for (const c of b.cards) {
-          if (c.picture) set.add(c.picture);
-          c.optionPictures.forEach((x) => x && set.add(x));
-        }
+    for (const b of p.blocks) blockPictures(b).forEach((x) => set.add(x));
     for (const s of SPEAKERS) Object.values(p.hosts[s.id].parts).forEach((x) => x && set.add(x));
     return [...set].join('\n');
   }, [p]);
@@ -157,7 +152,7 @@ function useVoiceMaker(p: QuizProject | null, tl: QuizTimeline | null, update: U
   const counts = useMemo(() => {
     if (!p || !tl) return { missing: 0, total: 0, missingInRounds: 0 };
     const miss = missingLines(p, tl.lines);
-    return { missing: miss.length, total: tl.lines.length, missingInRounds: miss.filter((l) => p.blocks[l.block]?.template === 'gk4').length };
+    return { missing: miss.length, total: tl.lines.length, missingInRounds: miss.filter((l) => { const b = p.blocks[l.block]; return !!b && isRound(b); }).length };
   }, [p, tl]);
   const start = useCallback(async () => {
     const cur = live.current;
@@ -228,6 +223,7 @@ export function QuizApp() {
         const copy = JSON.parse(JSON.stringify(q.blocks[i])) as Block;
         copy.id = Math.random().toString(36).slice(2, 10);
         if (copy.template === 'gk4') copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
+        else if (isRound(copy)) copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
         else copy.lines = copy.lines.map((l) => ({ ...l, id: Math.random().toString(36).slice(2, 10) }));
         const blocks = q.blocks.slice();
         blocks.splice(i + 1, 0, copy);

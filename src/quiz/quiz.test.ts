@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { blankProject, voiceKey, cardProblem, fixProject, looksLikeList, newCard, newGk4, newProject, parseQuestionList, parseSheet, pictureKey, questionCount, readyCards, type Gk4Block } from './model';
+import { blankProject, voiceKey, cardProblem, fixProject, looksLikeList, newCard, newGk4, newProject, parseQuestionList, parseSheet, pictureKey, readyCards, type Gk4Block } from './model';
 import { buildTimeline, sceneAt, voiceLevel } from './timeline';
 import { optionBoxes, transitionKind } from './render';
 import { questionTimes, type QuestionData } from './templates/gk4';
-import { TEMPLATES, templateOf } from './templates';
+import { questionCount, TEMPLATES, templateOf } from './templates';
 import { dropIndex, stripLayout } from './editor/layout';
 import { move } from './editor/util';
 

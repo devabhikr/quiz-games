@@ -443,6 +443,7 @@ export const gk4: Template<Gk4Block> = {
     if (s.kind === 'round') return `${(s.data as RoundData).round[0].toUpperCase()}${(s.data as RoundData).round.slice(1)} round`;
     return `Q${(s.data as QuestionData).n}`;
   },
+  count: (b) => readyCards(b).length,
   summary: (b) => {
     const ready = readyCards(b).length;
     return `${b.difficulty} · ${ready} question${ready === 1 ? '' : 's'}`;

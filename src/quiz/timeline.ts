@@ -3,8 +3,8 @@
  * its scenes, voice lines and sounds, one after the other. Worked out from the
  * project only, so the preview, scrubbing and the exported video always match.
  */
-import { questionCount, voiceKey, type QuizProject, type Speaker, type VoiceClip } from './model';
-import { templateOf } from './templates';
+import { voiceKey, type QuizProject, type Speaker, type VoiceClip } from './model';
+import { questionCount, templateOf } from './templates';
 import type { Builder, QuizTimeline, Scene, SoundClip, VoiceLine } from './templates/types';
 import type { TalkSpan } from './talk';
 
@@ -80,7 +80,7 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
     x.questionsBefore = before;
     const start = x.t;
     tpl.build(b as never, x);
-    if (b.template === 'gk4') before += scenes.filter((s) => s.block === i && s.kind === 'question').length;
+    if (tpl.kind === 'round') before += scenes.filter((s) => s.block === i && s.kind === 'question').length;
     spans.push({ start, end: x.t });
   });
   // Music under the blocks that have it on (neighbouring blocks share one stretch).
