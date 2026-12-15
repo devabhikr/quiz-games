@@ -36,6 +36,8 @@ export interface VoiceLine {
   text: string;
   /** The voice it is made with. */
   voice: string;
+  /** The block it is said in (position on the timeline). */
+  block: number;
 }
 
 /** A sound on the timeline. */

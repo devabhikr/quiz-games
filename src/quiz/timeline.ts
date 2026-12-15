@@ -49,7 +49,7 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       if (!clean) return 0;
       if (!block.voice) return readGuess(clean);
       const voice = hostVoice(p, who);
-      if (!lines.some((l) => l.voice === voice && l.text === clean)) lines.push({ who, text: clean, voice });
+      if (!lines.some((l) => l.voice === voice && l.text === clean)) lines.push({ who, text: clean, voice, block: x.blockIndex });
       const c = clipFor(p, who, clean);
       const len = c?.length ?? readGuess(clean);
       talk.push({ who, start: s3(at), end: s3(at + len), env: c?.env });

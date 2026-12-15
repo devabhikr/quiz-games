@@ -5,7 +5,7 @@
  * questions.
  */
 import { useMemo, useRef, useState } from 'react';
-import { readyCards, type Block, type QuizProject, type TemplateId } from '../model';
+import { readyCards, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
 import { COMING_SOON, TEMPLATES, templateOf } from '../templates';
 import type { QuizTimeline } from '../timeline';
 import { dropIndex, stripLayout } from './layout';
@@ -38,6 +38,8 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
   const track = useRef<HTMLDivElement>(null);
   const strip = useMemo(() => stripLayout(tl.spans, ZOOMS[zoom]), [tl.spans, zoom]);
   const px = strip.toX(time);
+  // Blocks with lines whose voice is not made yet (the hosts only mime there).
+  const silent = useMemo(() => new Set(tl.lines.filter((l) => !p.voice.lines[voiceKey(l.voice, l.text)]).map((l) => l.block)), [tl.lines, p.voice.lines]);
 
   const localX = (clientX: number) => {
     const el = track.current!;
@@ -155,7 +157,10 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
                   {tpl.kind === 'round' ? `${tpl.name}` : tpl.name}
                   {problem && <span className="tl-warn"> !</span>}
                 </span>
-                <span className="tl-sum">{tpl.summary(b as never)}</span>
+                <span className="tl-sum">
+                  {tpl.summary(b as never)}
+                  {silent.has(i) && <span className="tl-warn" title="Some lines here have no voice yet: make voices in Video settings"> · no voice yet</span>}
+                </span>
                 <span className="tl-len">{clock(at.end - at.start)}</span>
               </div>
             );

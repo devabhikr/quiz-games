@@ -14,12 +14,15 @@ export type Img = CanvasImageSource & { width: number; height: number };
 export type MakeCanvas = (w: number, h: number) => HTMLCanvasElement;
 
 export const S = 400;
+/** Built-in parts are drawn on a 400 × 400 grid but stored 3× bigger, so the hosts stay sharp in 4K. */
+export const SHARP = 3;
 export const INK = '#1d2b53';
 
-/** A 400 × 400 part drawn by code. */
+/** A 400 × 400 part drawn by code (stored at 1200 × 1200). */
 export function draw(make: MakeCanvas, f: (c: CanvasRenderingContext2D) => void): Img {
-  const cv = make(S, S);
+  const cv = make(S * SHARP, S * SHARP);
   const c = cv.getContext('2d')!;
+  c.scale(SHARP, SHARP);
   c.lineJoin = 'round';
   c.lineCap = 'round';
   f(c);

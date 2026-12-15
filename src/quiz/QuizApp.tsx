@@ -7,7 +7,7 @@
  * looks and moves lives in its template file (src/quiz/templates/), so
  * nothing here needs keyframes.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
 import { DEFAULT_SHOULDER, HOST_VOICES, MASCOT_PARTS, MUSIC, newProject, blankProject, questionCount, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
@@ -77,6 +77,56 @@ function useAssets(p: QuizProject | null): Assets | null {
 }
 
 type Update = (f: (p: QuizProject) => QuizProject) => void;
+
+/** Making the hosts' voices: shared by Video settings and the preview's note. */
+export interface VoiceMaker {
+  busy: boolean;
+  text: string;
+  /** Lines with no voice yet, and all lines. */
+  missing: number;
+  total: number;
+  /** Missing lines that are questions or answers in a round. */
+  missingInRounds: number;
+  start: () => void;
+  stop: () => void;
+}
+
+function useVoiceMaker(p: QuizProject | null, update: Update): VoiceMaker {
+  const [state, setState] = useState({ busy: false, text: '' });
+  const ctl = useRef<AbortController | null>(null);
+  const live = useRef(p);
+  live.current = p;
+  const counts = useMemo(() => {
+    if (!p) return { missing: 0, total: 0, missingInRounds: 0 };
+    const lines = buildTimeline(p).lines;
+    const miss = missingLines(p, lines);
+    return { missing: miss.length, total: lines.length, missingInRounds: miss.filter((l) => p.blocks[l.block]?.template === 'gk4').length };
+  }, [p]);
+  const start = useCallback(async () => {
+    const cur = live.current;
+    if (!cur) return;
+    ctl.current = new AbortController();
+    setState({ busy: true, text: 'Starting…' });
+    try {
+      const res = await makeVoices(
+        cur,
+        (_d, _t, text) => setState({ busy: true, text }),
+        (lines) => update((q) => ({ ...q, voice: { ...q.voice, lines } })),
+        ctl.current.signal,
+      );
+      const text = ctl.current.signal.aborted
+        ? 'Stopped. Press again to make the rest.'
+        : res.failed.length
+          ? `${res.failed.length} line${res.failed.length === 1 ? '' : 's'} could not be made (${res.error}). Press again to try them.`
+          : 'Voices ready.';
+      setState({ busy: false, text });
+    } catch (e) {
+      setState({ busy: false, text: `The voice could not be made: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  }, [update]);
+  const stop = useCallback(() => ctl.current?.abort(), []);
+  return { ...state, ...counts, start: () => void start(), stop };
+}
 
 export function QuizApp() {
   const [p, setP] = useState<QuizProject | null>(null);
@@ -156,6 +206,7 @@ export function QuizApp() {
   );
 
   const assets = useAssets(p);
+  const voices = useVoiceMaker(p, update);
   const tl = useMemo(() => (p ? buildTimeline(p) : null), [p]);
   const seek = useCallback((t: number) => seekRef.current(t), []);
   const focusCard = useCallback(
@@ -236,11 +287,11 @@ export function QuizApp() {
           {block ? (
             <BlockPanel p={p} block={block} index={index} before={before} setBlock={setBlock} onMove={moveBlock} onCopy={copyBlock} onDelete={deleteBlock} onFocusCard={focusCard} />
           ) : (
-            <VideoPanel p={p} update={update} />
+            <VideoPanel p={p} update={update} voices={voices} />
           )}
         </aside>
         <section className="ed-stage">
-          {assets ? <Preview p={p} tl={tl} assets={assets} time={time} setTime={setTime} seekRef={seekRef} /> : <div className="qz-loading">Loading pictures…</div>}
+          {assets ? <Preview p={p} tl={tl} assets={assets} time={time} setTime={setTime} seekRef={seekRef} voices={voices} /> : <div className="qz-loading">Loading pictures…</div>}
           {assets && <ExportPanel p={p} tl={tl} assets={assets} />}
         </section>
       </div>
@@ -251,7 +302,7 @@ export function QuizApp() {
 
 // ------------------------------------------------------------ video settings
 
-const VideoPanel = memo(function VideoPanel({ p, update }: { p: QuizProject; update: Update }) {
+const VideoPanel = function VideoPanel({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
   return (
     <div className="bp" data-testid="video-panel">
       <div className="bp-head">
@@ -261,11 +312,11 @@ const VideoPanel = memo(function VideoPanel({ p, update }: { p: QuizProject; upd
         </div>
       </div>
       <LookSection p={p} update={update} />
-      <VoiceSection p={p} update={update} />
+      <VoiceSection p={p} update={update} voices={voices} />
       <HostsSection p={p} update={update} />
     </div>
   );
-});
+};
 
 function LookSection({ p, update }: { p: QuizProject; update: Update }) {
   return (
@@ -282,7 +333,7 @@ function LookSection({ p, update }: { p: QuizProject; update: Update }) {
             onClick={async () => {
               const f = await pickPicture();
               if (f) {
-                const src = await readPicture(f, 1920);
+                const src = await readPicture(f, 3840);
                 update((q) => ({ ...q, background: src }));
               }
             }}
@@ -310,11 +361,7 @@ function LookSection({ p, update }: { p: QuizProject; update: Update }) {
   );
 }
 
-function VoiceSection({ p, update }: { p: QuizProject; update: Update }) {
-  const [state, setState] = useState<{ busy: boolean; text: string }>({ busy: false, text: '' });
-  const ctl = useRef<AbortController | null>(null);
-  const missing = useMemo(() => missingLines(p).length, [p]);
-  const total = useMemo(() => buildTimeline(p).lines.length, [p]);
+function VoiceSection({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
   return (
     <section>
       <h3>Voices</h3>
@@ -344,40 +391,27 @@ function VoiceSection({ p, update }: { p: QuizProject; update: Update }) {
         </label>
       ))}
       <p className="qz-help">
-        {missing ? `${missing} of ${total} lines still need a voice, so their timing is guessed.` : 'Every line has its voice.'} Voices are made on this computer, free. The first time, they download once and then work offline. Change a line and only that line is made again.
+        {voices.missing ? `${voices.missing} of ${voices.total} lines still need a voice. Until then the hosts only move their mouths for them.` : 'Every line has its voice.'} Voices are made on this computer, free. The first time, they download once and then work offline. Change a line (or a question) and only that line is made again.
       </p>
-      <div className="qz-row">
-        {!state.busy ? (
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!missing}
-            onClick={async () => {
-              ctl.current = new AbortController();
-              setState({ busy: true, text: 'Starting…' });
-              try {
-                await makeVoices(
-                  p,
-                  (_d, _t, text) => setState({ busy: true, text }),
-                  (lines) => update((q) => ({ ...q, voice: { ...q.voice, lines } })),
-                  ctl.current.signal,
-                );
-                setState({ busy: false, text: ctl.current.signal.aborted ? 'Stopped.' : 'Voices ready.' });
-              } catch (e) {
-                setState({ busy: false, text: `The voice could not be made: ${e instanceof Error ? e.message : String(e)}` });
-              }
-            }}
-          >
-            Make voices ({missing})
-          </button>
-        ) : (
-          <button type="button" className="btn" onClick={() => ctl.current?.abort()}>
-            Stop
-          </button>
-        )}
-        <span className="qz-muted">{state.text}</span>
-      </div>
+      <MakeVoicesButton voices={voices} />
     </section>
+  );
+}
+
+function MakeVoicesButton({ voices }: { voices: VoiceMaker }) {
+  return (
+    <div className="qz-row">
+      {!voices.busy ? (
+        <button type="button" className="btn primary" disabled={!voices.missing} onClick={voices.start} data-testid="make-voices">
+          Make voices ({voices.missing})
+        </button>
+      ) : (
+        <button type="button" className="btn" onClick={voices.stop}>
+          Stop
+        </button>
+      )}
+      <span className="qz-muted">{voices.text}</span>
+    </div>
   );
 }
 
@@ -417,7 +451,7 @@ function HostsSection({ p, update }: { p: QuizProject; update: Update }) {
                 onClick={async () => {
                   const f = await pickPicture();
                   if (!f) return;
-                  const src = await readPicture(f, 800);
+                  const src = await readPicture(f, 1200);
                   setArt((a) => ({ ...a, parts: { ...a.parts, [m.id]: src } }));
                 }}
               >
@@ -466,9 +500,10 @@ interface PreviewProps {
   setTime: (t: number) => void;
   /** Lets the timeline and the cards move the preview. */
   seekRef: React.MutableRefObject<(t: number) => void>;
+  voices: VoiceMaker;
 }
 
-function Preview({ p, tl, assets, time, setTime, seekRef }: PreviewProps) {
+function Preview({ p, tl, assets, time, setTime, seekRef, voices }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false);
   const player = useRef(new QuizPlayer());
@@ -538,7 +573,6 @@ function Preview({ p, tl, assets, time, setTime, seekRef }: PreviewProps) {
   const i = sceneAt(tl, time);
   const s = tl.scenes[i];
   const label = s ? templateOf(s.template).sceneLabel(s) : '';
-  const missing = useMemo(() => missingLines(p).length, [p]);
   return (
     <div className="qz-preview">
       <canvas ref={canvas} width={pw} height={ph} data-testid="quiz-canvas" />
@@ -562,38 +596,80 @@ function Preview({ p, tl, assets, time, setTime, seekRef }: PreviewProps) {
         />
         <span className="qz-muted">{label}</span>
       </div>
-      {missing > 0 && <p className="qz-muted ed-voice-note">{missing} lines have no voice yet, so their timing is guessed and the hosts mime. Make voices in Video settings to hear them.</p>}
+      {(voices.missing > 0 || voices.busy) && (
+        <div className="ed-voice-note" data-testid="voice-note">
+          <span>
+            {voices.busy
+              ? 'Making the voices… Each line is heard as soon as it is made.'
+              : voices.missingInRounds
+                ? `${voices.missingInRounds} question and answer lines have no voice yet, so Zubo only moves his mouth there. Make the voices to hear him ask.`
+                : `${voices.missing} lines have no voice yet, so the hosts only move their mouths there.`}
+          </span>
+          <MakeVoicesButton voices={voices} />
+        </div>
+      )}
     </div>
   );
 }
 
 // ------------------------------------------------------------------- export
 
+/** Export sizes, best first. 4K at 60 fps is the default; the others are for devices that can't make it. */
+export const QUALITIES = [
+  { id: '2160p60', label: '4K, 60 fps', height: 2160, fps: 60, bitrate: 40_000_000 },
+  { id: '1080p60', label: '1080p, 60 fps', height: 1080, fps: 60, bitrate: 12_000_000 },
+  { id: '1080p30', label: '1080p, 30 fps', height: 1080, fps: 30, bitrate: 8_000_000 },
+  { id: '720p30', label: '720p, 30 fps', height: 720, fps: 30, bitrate: 5_000_000 },
+] as const;
+type Quality = (typeof QUALITIES)[number];
+const sizeOf = (q: Quality) => ({ width: Math.round((W / H) * q.height), height: q.height });
+
 function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; assets: Assets }) {
-  const [height, setHeight] = useState<720 | 1080>(1080);
-  const [mp4, setMp4] = useState<boolean | null>(null);
+  const [qid, setQid] = useState<Quality['id']>('2160p60');
+  /** Which sizes this device can make as MP4 (null while checking). */
+  const [mp4Ok, setMp4Ok] = useState<Record<string, boolean> | null>(null);
   const [prog, setProg] = useState<ExportProgress | null>(null);
   const [msg, setMsg] = useState('');
   const ctl = useRef<AbortController | null>(null);
-  const width = Math.round((W / H) * height);
+  const q = QUALITIES.find((x) => x.id === qid)!;
+  const { width, height } = sizeOf(q);
   useEffect(() => {
-    canExportMp4(width, height, 30, 8_000_000)
-      .then(setMp4)
-      .catch(() => setMp4(false));
-  }, [width, height]);
+    let alive = true;
+    (async () => {
+      const ok: Record<string, boolean> = {};
+      for (const x of QUALITIES) {
+        const s = sizeOf(x);
+        ok[x.id] = await canExportMp4(s.width, s.height, x.fps, x.bitrate).catch(() => false);
+      }
+      if (!alive) return;
+      setMp4Ok(ok);
+      // 4K 60 fps is the default; step down only when this device can't make it.
+      const best = QUALITIES.find((x) => ok[x.id]);
+      if (!ok['2160p60'] && best) {
+        setQid(best.id);
+        setMsg(`This device can't make a 4K 60 fps MP4, so export is set to ${best.label}.`);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const mp4 = mp4Ok ? mp4Ok[q.id] : null;
   const go = async () => {
     ctl.current = new AbortController();
     setMsg('');
+    // Every frame is drawn at the full export size (not stretched), so text and shapes stay sharp at 4K.
     const scale = height / H;
     const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [makeCanvas(width, height), makeCanvas(width, height)];
+    const began = Date.now();
     try {
       const res = await exportFrames(
         {
           width,
           height,
-          fps: 30,
+          fps: q.fps,
           duration: tl.duration,
-          bitrate: height >= 1080 ? 8_000_000 : 5_000_000,
+          bitrate: q.bitrate,
           container: mp4 ? 'mp4' : 'webm',
           sound: tl.sounds.length ? () => mixQuiz(tl.sounds, tl.duration) : undefined,
           drawFrame: (c, t) => drawFrame(c.getContext('2d')!, p, tl, assets, t, scale, () => scratch),
@@ -601,10 +677,17 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
         setProg,
         ctl.current.signal,
       );
-      download(res.blob, `${fileName(p.title)}-${res.height}p.${mp4 ? 'mp4' : 'webm'}`);
-      setMsg(`Saved: ${res.width} × ${res.height}, ${clock(tl.duration)}${res.audio ? '' : ', no sound'}.${res.audioWarning ? ` ${res.audioWarning}` : ''}`);
+      download(res.blob, `${fileName(p.title)}-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
+      setMsg(`Saved: ${res.width} × ${res.height}, ${q.fps} fps, ${clock(tl.duration)}${res.audio ? '' : ', no sound'}. It took ${clock((Date.now() - began) / 1000)}.${res.audioWarning ? ` ${res.audioWarning}` : ''}`);
     } catch (e) {
-      setMsg(e instanceof ExportCancelled ? 'Export cancelled.' : `Export failed: ${e instanceof Error ? e.message : String(e)}`);
+      const text = e instanceof Error ? e.message : String(e);
+      setMsg(
+        e instanceof ExportCancelled
+          ? 'Export cancelled.'
+          : q.height > 1080
+            ? `The 4K export failed on this device (${text}). Pick 1080p, 60 fps and try again.`
+            : `Export failed: ${text}`,
+      );
     } finally {
       setProg(null);
     }
@@ -614,11 +697,15 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
     <div className="qz-export">
       <div className="qz-row">
         <b>Export</b>
-        <select aria-label="Quality" value={height} onChange={(e) => setHeight(Number(e.target.value) as 720 | 1080)}>
-          <option value={1080}>1080p (Full HD)</option>
-          <option value={720}>720p</option>
+        <select aria-label="Quality" value={qid} onChange={(e) => setQid(e.target.value as Quality['id'])} data-testid="quiz-quality">
+          {QUALITIES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+              {mp4Ok && !mp4Ok[x.id] ? ' (not on this device)' : ''}
+            </option>
+          ))}
         </select>
-        <span className="qz-muted">{mp4 === null ? '' : mp4 ? 'MP4' : 'WebM (this browser cannot make MP4)'}</span>
+        <span className="qz-muted">{mp4 === null ? 'Checking…' : mp4 ? 'MP4' : 'WebM (this browser cannot make this MP4)'}</span>
         <div className="qz-grow" />
         {prog ? (
           <button type="button" className="btn" onClick={() => ctl.current?.abort()}>
@@ -630,10 +717,11 @@ function ExportPanel({ p, tl, assets }: { p: QuizProject; tl: QuizTimeline; asse
           </button>
         )}
       </div>
+      {q.height > 1080 && !prog && <p className="qz-muted ed-export-note">4K at 60 fps takes a while: every frame is drawn at full size. Keep this tab open and in front until it finishes.</p>}
       {prog && (
         <div className="qz-progress">
           <div style={{ width: `${pct}%` }} />
-          <span>{prog.phase === 'sound' ? 'Mixing the sound…' : prog.phase === 'finishing' ? 'Finishing…' : `Making frames: ${pct}%`}</span>
+          <span>{prog.phase === 'sound' ? 'Mixing the sound…' : prog.phase === 'finishing' ? 'Finishing…' : `Making frames: ${pct}% (${prog.frame} of ${prog.frames})`}</span>
         </div>
       )}
       {msg && (

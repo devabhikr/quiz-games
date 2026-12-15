@@ -110,8 +110,8 @@ class WebCodecsBackend implements VideoEncoderBackend {
 
 // ---------------------------------------------------------------- WebCodecs H.264 → MP4
 
-/** H.264 profiles/levels to try, most capable first (High 5.1 covers 4K). */
-const AVC_CODECS = ['avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.4d0028', 'avc1.42e033', 'avc1.42e028', 'avc1.42e01f'];
+/** H.264 profiles/levels to try, most capable first (level 5.2 covers 4K at 60 fps, 5.1 4K at 30). */
+const AVC_CODECS = ['avc1.640034', 'avc1.4d0034', 'avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.4d0028', 'avc1.42e033', 'avc1.42e028', 'avc1.42e01f'];
 
 class Mp4Backend implements VideoEncoderBackend {
   readonly name = 'WebCodecs H.264';

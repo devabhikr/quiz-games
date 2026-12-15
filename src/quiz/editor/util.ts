@@ -19,7 +19,7 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Reads a picture file, made smaller when big (pictures are kept inside the quiz). */
-export async function readPicture(file: Blob, max = 1280): Promise<string> {
+export async function readPicture(file: Blob, max = 2048): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImage(url);
