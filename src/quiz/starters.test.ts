@@ -5,7 +5,7 @@ import { GAME_KINDS, GAME_TITLES, gamesIn, savedLabel, startProject } from './st
 
 describe('starting a video from a game', () => {
   it('offers all 8 games', () => {
-    expect(GAME_KINDS).toEqual(['gk4', 'tf', 'animal', 'emoji', 'avb', 'odd', 'letter', 'country']);
+    expect(GAME_KINDS).toEqual(['gk4', 'tf', 'animal', 'emoji', 'avb', 'odd', 'letter', 'country', 'shadow', 'count', 'pattern', 'mix']);
   });
 
   it.each(GAME_KINDS)('%s: intro, Easy, Medium and Hard rounds, ending', (kind) => {

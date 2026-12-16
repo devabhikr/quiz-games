@@ -22,6 +22,10 @@ export const GAME_TITLES: Record<TemplateId, string> = {
   odd: 'Spot the Odd One Out',
   letter: 'Name It from a Letter',
   country: 'Guess the Country',
+  shadow: 'Guess the Shadow',
+  count: 'Count Them!',
+  pattern: 'What Comes Next?',
+  mix: 'Mix the Colours',
 };
 
 /**

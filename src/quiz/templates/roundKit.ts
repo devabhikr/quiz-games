@@ -23,7 +23,7 @@ import { timerState, timerStyle } from '../look/timers';
  * style's entrance runs over the same time. Once it is fully in, the clock
  * keeps running with the scene, so text animations (typewriter, wave) go on.
  */
-const sinceOf = (k: number) => (k <= 0 ? -1 : k < 1 ? k * 0.55 : Math.max(0.55, activeSceneTime()));
+export const sinceOf = (k: number) => (k <= 0 ? -1 : k < 1 ? k * 0.55 : Math.max(0.55, activeSceneTime()));
 import type { Builder, Frame, GameSpec, Scene, Template } from './types';
 import { cardHosts, explainCard, TALL, tallBox } from './tall';
 export { TALL, tallBox, wt } from './tall';

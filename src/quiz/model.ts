@@ -49,8 +49,8 @@ export interface Card {
 
 /** The templates. Each is its own file in `templates/`. */
 /** The game rounds made from the shared game card (each has its own template file and look). */
-export type GameId = 'tf' | 'avb' | 'odd' | 'emoji' | 'animal' | 'letter' | 'country';
-export const GAME_IDS: GameId[] = ['tf', 'avb', 'odd', 'emoji', 'animal', 'letter', 'country'];
+export type GameId = 'tf' | 'avb' | 'odd' | 'emoji' | 'animal' | 'letter' | 'country' | 'shadow' | 'count' | 'pattern' | 'mix';
+export const GAME_IDS: GameId[] = ['tf', 'avb', 'odd', 'emoji', 'animal', 'letter', 'country', 'shadow', 'count', 'pattern', 'mix'];
 export type TemplateId = 'sting' | 'intro' | 'gk4' | GameId | 'outro' | 'media';
 
 interface BlockBase {
