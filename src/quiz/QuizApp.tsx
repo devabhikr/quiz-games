@@ -24,6 +24,7 @@ import type { QuestionData } from './templates/gk4';
 import { Timeline } from './editor/Timeline';
 import { BlockPanel } from './editor/BlockPanel';
 import { StylePanel, type Scope } from './editor/StylePanel';
+import { Fold, useFolds } from './editor/Fold';
 import { hitAt, type Hit } from './look/active';
 import { loadFonts } from './look/fonts';
 import { mergeLooks, type Look, type Role } from './look/types';
@@ -457,7 +458,10 @@ export function QuizApp() {
 
 // ------------------------------------------------------------ video settings
 
+type FoldBits = { open: boolean; onToggle: () => void };
+
 const VideoPanel = memo(function VideoPanel({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
+  const folds = useFolds('video', 'look');
   return (
     <div className="bp" data-testid="video-panel">
       <div className="bp-head">
@@ -466,17 +470,16 @@ const VideoPanel = memo(function VideoPanel({ p, update, voices }: { p: QuizProj
           <small>For the whole video. Pick a block on the timeline to edit it.</small>
         </div>
       </div>
-      <LookSection p={p} update={update} />
-      <VoiceSection p={p} update={update} voices={voices} />
-      <HostsSection p={p} update={update} />
+      <LookSection p={p} update={update} fold={folds.fold('look')} />
+      <VoiceSection p={p} update={update} voices={voices} fold={folds.fold('voices')} />
+      <HostsSection p={p} update={update} fold={folds.fold('hosts')} />
     </div>
   );
 });
 
-function LookSection({ p, update }: { p: QuizProject; update: Update }) {
+function LookSection({ p, update, fold }: { p: QuizProject; update: Update; fold: FoldBits }) {
   return (
-    <section>
-      <h3>Look and music</h3>
+    <Fold title="Look and music" {...fold}>
       <div className="qz-field">
         <span>Background</span>
         <div className="qz-row">
@@ -512,14 +515,13 @@ function LookSection({ p, update }: { p: QuizProject; update: Update }) {
           ))}
         </select>
       </label>
-    </section>
+    </Fold>
   );
 }
 
-function VoiceSection({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
+function VoiceSection({ p, update, voices, fold }: { p: QuizProject; update: Update; voices: VoiceMaker; fold: FoldBits }) {
   return (
-    <section>
-      <h3>Voices</h3>
+    <Fold title="Voices" {...fold}>
       <div className="qz-row">
         <select
           aria-label="Language"
@@ -549,7 +551,7 @@ function VoiceSection({ p, update, voices }: { p: QuizProject; update: Update; v
         {voices.missing ? `${voices.missing} of ${voices.total} lines still need a voice. Until then the hosts only move their mouths for them.` : 'Every line has its voice.'} Voices are made on this computer, free. The first time, they download once and then work offline. Change a line (or a question) and only that line is made again.
       </p>
       <MakeVoicesButton voices={voices} />
-    </section>
+    </Fold>
   );
 }
 
@@ -570,14 +572,13 @@ function MakeVoicesButton({ voices }: { voices: VoiceMaker }) {
   );
 }
 
-function HostsSection({ p, update }: { p: QuizProject; update: Update }) {
+function HostsSection({ p, update, fold }: { p: QuizProject; update: Update; fold: FoldBits }) {
   const [who, setWho] = useState<Speaker>('zubo');
   const art = p.hosts[who];
   const shoulder = art.shoulder ?? DEFAULT_SHOULDER[who];
   const setArt = (f: (a: QuizProject['hosts'][Speaker]) => QuizProject['hosts'][Speaker]) => update((q) => ({ ...q, hosts: { ...q.hosts, [who]: f(q.hosts[who]) } }));
   return (
-    <section>
-      <h3>Hosts</h3>
+    <Fold title="Hosts" {...fold}>
       <div className="bp-toggles">
         <button type="button" className={`toggle${p.hosts.on ? ' on' : ''}`} role="switch" aria-checked={p.hosts.on} onClick={() => update((q) => ({ ...q, hosts: { ...q.hosts, on: !q.hosts.on } }))}>
           <span className="toggle-knob" />
@@ -641,7 +642,7 @@ function HostsSection({ p, update }: { p: QuizProject; update: Update }) {
           <input type="range" min={0} max={1} step={0.01} value={shoulder.y} onChange={(e) => setArt((a) => ({ ...a, shoulder: { ...shoulder, y: Number(e.target.value) } }))} />
         </label>
       </div>
-    </section>
+    </Fold>
   );
 }
 

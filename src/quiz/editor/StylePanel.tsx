@@ -20,6 +20,7 @@ import { EFFECTS } from '../look/sounds';
 import { TIMERS, type TimerState } from '../look/timers';
 import { cleanStyle, mergeLooks, ROLES, SOUND_SLOTS, type ElementStyle, type Look, type Role } from '../look/types';
 import { QuizPlayer } from '../sound';
+import { Fold, useFolds } from './Fold';
 
 export type Scope = 'block' | 'video';
 
@@ -181,6 +182,26 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
   const textRole = r === 'question' || r === 'option' || r === 'title' || r === 'badge';
   const boxRole = r === 'question' || r === 'option' || r === 'badge' || r === 'picture';
 
+  // Sections open one at a time (remembered), so the panel stays short.
+  const top = useFolds('style', 'part');
+  const sub = useFolds('style-part', 'look');
+  const subIds = [r === 'background' && 'look', r === 'timer' && 'look', QUICK_STYLES[r] && 'quick', boxRole && 'look', textRole && 'font', r !== 'background' && 'enter', r !== 'background' && 'place'].filter(Boolean) as string[];
+  const subOpen = sub.open === '' || subIds.includes(sub.open) ? sub.open : subIds[0];
+  const subFold = (id: string) => ({ open: subOpen === id, onToggle: () => sub.setOpen(subOpen === id ? '' : id), small: true });
+  // Tapping a part on the preview opens its options.
+  const firstRole = useRef(true);
+  useEffect(() => {
+    if (firstRole.current) {
+      firstRole.current = false;
+      return;
+    }
+    top.setOpen('part');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r]);
+  const changedSounds = SOUND_SLOTS.filter((x) => shown.sounds?.[x.id] !== undefined).length;
+  const sceneSum = [block?.template === 'gk4' ? GK_LAYOUTS.find((l) => l.id === shown.layout)?.name ?? GK_LAYOUTS[0].name : '', CARDS.find((c) => c.id === shown.card)?.name ?? "Game's own card"].filter(Boolean).join(' · ');
+  const wholeSum = [FONTS.find((x) => x.id === own.font)?.name, BOXES.find((x) => x.id === own.box)?.name].filter(Boolean).join(' · ') || "Game's own";
+
   return (
     <div className="bp sp" data-testid="style-panel">
       <div className="bp-head">
@@ -204,8 +225,7 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
         </section>
       )}
 
-      <section>
-        <h3>Presets</h3>
+      <Fold title="Presets" summary={`${LOOK_PRESETS.length + mine.length} looks`} testid="fold-presets" {...top.fold('presets')}>
         <div className="sp-presets">
           {LOOK_PRESETS.map((x) => (
             <button key={x.id} type="button" className="sp-preset" onClick={() => set(() => structuredClone(x.look))} title={`Use the ${x.name} look`}>
@@ -275,20 +295,18 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
             Reset look
           </button>
         </div>
-      </section>
+      </Fold>
 
       {block && isRound(block) && (
-        <section>
-          <h3>Scene templates</h3>
+        <Fold title="Scene templates" summary={sceneSum} testid="fold-scenes" {...top.fold('scenes')}>
           {block.template === 'gk4' && <Chips label="Layout" items={GK_LAYOUTS} value={shown.layout} own={null} onPick={(v) => set((l) => ({ ...l, layout: v === 'classic' ? undefined : v }))} />}
           <h4>Round card</h4>
           <Chips label="Round card" items={CARDS} value={shown.card} onPick={(v) => set((l) => ({ ...l, card: v }))} />
           <small className="qz-muted">The game sets the timing; these change where things sit and how the round card looks. Easy, Medium and Hard rounds can each have their own.</small>
-        </section>
+        </Fold>
       )}
 
-      <section>
-        <h3>Parts</h3>
+      <Fold title="Part" summary={roleInfo.name} testid="fold-part" {...top.fold('part')}>
         <div className="sp-roles" role="tablist" aria-label="Part">
           {roles.map((id) => (
             <button key={id} type="button" role="tab" aria-selected={id === r} className={`sp-chip${id === r ? ' on' : ''}${shown.el?.[id] || (id === 'background' && shown.bg) || (id === 'timer' && shown.timer) ? ' set' : ''}`} onClick={() => setRole(id)}>
@@ -297,11 +315,9 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
           ))}
         </div>
         <small className="qz-muted">{roleInfo.hint}</small>
-      </section>
 
       {r === 'background' && (
-        <section>
-          <h3>Background</h3>
+        <Fold title="Background" summary={shown.bg ? (shown.bg.kind === 'picture' ? 'Your picture' : backgroundStyle(shown.bg.kind)?.name) : "Game's own"} {...subFold('look')}>
           <Gallery
             label="Background"
             items={[{ id: 'picture', name: 'Your picture', draw: (c) => ((c.fillStyle = '#444'), c.fillRect(0, 0, TW, TH), (c.fillStyle = '#ddd'), (c.font = '16px sans-serif'), c.fillText(p.background ? 'Your picture' : 'No picture yet', 16, 50)) }, ...BACKGROUNDS.map((b) => ({ id: b.id, name: b.name, draw: bgThumb(b.id) }))]}
@@ -328,22 +344,20 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
             </div>
           )}
           {shown.bg?.kind === 'picture' && !p.background && <p className="qz-warn">Add a picture in Video settings first.</p>}
-        </section>
+        </Fold>
       )}
 
       {r === 'timer' && (
-        <section>
-          <h3>Timer</h3>
+        <Fold title="Timer" summary={TIMERS.find((t) => t.id === shown.timer)?.name ?? "Game's own"} {...subFold('look')}>
           <Gallery label="Timer" items={TIMERS.map((t) => ({ id: t.id, name: t.name, draw: timerThumb(t.id) }))} value={shown.timer} onPick={(v) => set((l) => ({ ...l, timer: v }))} />
           <div className="qz-row">
             <Colour label="Colour" value={el.fill} onChange={(v) => setEl({ fill: v })} />
           </div>
-        </section>
+        </Fold>
       )}
 
       {QUICK_STYLES[r] && (
-        <section>
-          <h3>Quick styles</h3>
+        <Fold title="Quick styles" {...subFold('quick')}>
           <div className="sp-presets">
             {QUICK_STYLES[r]!.map((q) => (
               <button key={q.name} type="button" className="sp-preset" onClick={() => setEl({ ...q.style })}>
@@ -356,12 +370,11 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
               </button>
             ))}
           </div>
-        </section>
+        </Fold>
       )}
 
       {boxRole && (
-        <section>
-          <h3>Box</h3>
+        <Fold title="Box and colours" summary={BOXES.find((b) => b.id === (el.box ?? shown.box))?.name ?? "Game's own"} {...subFold('look')}>
           <Gallery label="Box style" items={BOXES.map((b) => ({ id: b.id, name: b.name, draw: boxThumb(b.id, el.fill ?? (r === 'option' ? (el.palette?.[0] ?? '#3fa9f5') : '#ffffff')) }))} value={el.box ?? (shown.box && shown.box !== 'chunky' ? shown.box : undefined)} onPick={(v) => setEl({ box: v })} />
           <div className="qz-row">
             {r !== 'option' && <Colour label="Box colour" value={el.fill} onChange={(v) => setEl({ fill: v })} />}
@@ -388,12 +401,11 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
               )}
             </div>
           )}
-        </section>
+        </Fold>
       )}
 
       {textRole && (
-        <section>
-          <h3>Font</h3>
+        <Fold title="Font and text animation" summary={[FONTS.find((x) => x.id === el.font)?.name, TEXT_ANIMS.find((x) => x.id === el.text)?.name].filter(Boolean).join(' · ') || "Game's own"} {...subFold('font')}>
           <div className="sp-fonts" role="radiogroup" aria-label="Font">
             <button type="button" className={`sp-chip${!el.font ? ' on' : ''}`} onClick={() => setEl({ font: undefined })}>
               {shown.font ? 'Same as all' : "Game's own"}
@@ -410,25 +422,27 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
               <Chips label="Text animation" items={TEXT_ANIMS.filter((x) => x.id !== 'none')} value={el.text} own="Still" onPick={(v) => setEl({ text: v })} />
             </>
           )}
-        </section>
+        </Fold>
       )}
 
       {r !== 'background' && (
-        <section>
-          <h3>How it comes in</h3>
+        <>
+        <Fold title="How it comes in" summary={ENTRANCES.find((x) => x.id === el.enter)?.name ?? "Game's own"} {...subFold('enter')}>
           <Chips label="Entrance" items={ENTRANCES} value={el.enter} onPick={(v) => setEl({ enter: v })} />
-          <h3>Place and size</h3>
+        </Fold>
+        <Fold title="Place and size" summary={el.dx || el.dy || (el.scale ?? 1) !== 1 ? 'Moved' : 'In its place'} {...subFold('place')}>
           <Slider label="Left / right" value={el.dx ?? 0} min={-600} max={600} step={5} unit=" px" onChange={(v) => setEl({ dx: v })} />
           <Slider label="Up / down" value={el.dy ?? 0} min={-400} max={400} step={5} unit=" px" onChange={(v) => setEl({ dy: v })} />
           <Slider label="Size" value={el.scale ?? 1} min={0.5} max={1.6} step={0.05} unit="×" onChange={(v) => setEl({ scale: v })} />
           <button type="button" className="btn" disabled={!el.dx && !el.dy && (el.scale ?? 1) === 1} onClick={() => setEl({ dx: undefined, dy: undefined, scale: undefined })}>
             Back to its place
           </button>
-        </section>
+        </Fold>
+        </>
       )}
+      </Fold>
 
-      <section>
-        <h3>Whole {at === 'block' ? 'block' : 'video'}</h3>
+      <Fold title={`Whole ${at === 'block' ? 'block' : 'video'}: font and boxes`} summary={wholeSum} testid="fold-whole" {...top.fold('whole')}>
         <h4>Font for all text</h4>
         <select aria-label="Font for all text" value={own.font ?? ''} onChange={(e) => set((l) => ({ ...l, font: e.target.value || undefined }))}>
           <option value="">{at === 'block' && p.look.font ? 'Same as the video' : "Game's own"}</option>
@@ -447,10 +461,9 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
             </option>
           ))}
         </select>
-      </section>
+      </Fold>
 
-      <section>
-        <h3>Sounds</h3>
+      <Fold title="Sounds" summary={changedSounds ? `${changedSounds} changed` : "Game's own"} testid="fold-sounds" {...top.fold('sounds')}>
         <small className="qz-muted">Every sound is made by the app itself, so it is free to use in your videos.</small>
         <div className="sp-sounds">
           {SOUND_SLOTS.map((s) => {
@@ -486,7 +499,7 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
             );
           })}
         </div>
-      </section>
+      </Fold>
       {index < 0 && !block && <p className="qz-muted sp-foot">Pick a block on the timeline to style just that block.</p>}
     </div>
   );
