@@ -68,6 +68,12 @@ The switch at the top, **Long video / Shorts**, changes the whole editor. In Sho
 - In a long video, Export has **Make a Short**: pick a round and how many questions, and it opens as a new Short to change on its own.
 - Older saved videos open as long videos.
 
+### Pixel effects
+
+Style has a **Pixel effects** section: pick an effect for the intro, the round card, the right answer, Dinko's wrong guess and the ending (confetti, a firework, a sparkle burst, falling stars, a puff of smoke, a comic POW!). They are off until you pick one. **Try pixel effects** fills in a set, and **Turn all off** clears it. Set them for the whole video, or for one block. They play in the preview, in Shorts and in the export, and the same moment always looks the same.
+
+They come from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT). The copied code and its notices are in `src/quiz/vendor/pixelfx/`; the Patch Pixel font is not included.
+
 ### Your own pictures for clues
 
 - **Emoji word**: each clue is its own box. Type an emoji or add a picture, and use 2 to 5 of them, mixed as you like. Older cards are split into one box per emoji when you open them.
@@ -80,7 +86,7 @@ The switch at the top, **Long video / Shorts**, changes the whole editor. In Sho
 - `src/quiz/draw/` drawing helpers shared by the templates (`kit.ts`) and the hosts (`hosts.ts`).
 - `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`, `StylePanel.tsx`, `MediaPanels.tsx` (your own files and sounds), `videoSync.ts` (keeps your videos on the right frame).
 - `src/quiz/media.ts` keeps your own files; `src/quiz/templates/media.ts` and `src/quiz/draw/media.ts` draw them.
-- `src/quiz/look/` the style library: `boxes.ts`, `backgrounds.ts`, `timers.ts`, `fonts.ts`, `motion.ts` (entrances, text animations), `cards.ts` (round title cards), `sounds.ts`, `presets.ts`; `active.ts` applies a look while a scene is drawn. `src/quiz/shorts.ts` cuts a Short from a long video; `src/quiz/templates/tall.ts` holds the tall-page spots, and `draw/kit.ts` `setPage()` switches the page size.
+- `src/quiz/look/` the style library: `boxes.ts`, `backgrounds.ts`, `timers.ts`, `fonts.ts`, `motion.ts` (entrances, text animations), `cards.ts` (round title cards), `sounds.ts`, `presets.ts`, `effects.ts` (pixel effects); `active.ts` applies a look while a scene is drawn. `src/quiz/shorts.ts` cuts a Short from a long video; `src/quiz/templates/tall.ts` holds the tall-page spots, and `draw/kit.ts` `setPage()` switches the page size.
 - `src/quiz/model.ts` (the project, blocks, cards, pasting a list), `timeline.ts` (lays the blocks out in time), `render.ts` (draws a frame), `talk.ts` (mouth movement), `mascot.ts`, `sound.ts` (voices, effects, music), `storage.ts`, `QuizApp.tsx` (the page).
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
 - `public/sounds/music/` background music (made from CC0 instrument recordings).

@@ -8,6 +8,7 @@
  * answer shows); an element's style only says how it looks and in which way
  * it comes in, so anything you pick still comes in on cue.
  */
+import type { FxSlot } from './effects';
 
 /** The parts of a scene you can tap on the preview and change. */
 export type Role = 'background' | 'question' | 'option' | 'timer' | 'badge' | 'picture' | 'title';
@@ -73,6 +74,8 @@ export interface Look {
   /** The round card that starts a round (library id; missing or 'auto' = the game's own). */
   card?: string;
   sounds?: Partial<Record<SoundSlot, string>>;
+  /** Pixel effect at each moment (library id; '' or missing = none). */
+  effects?: Partial<Record<FxSlot, string>>;
   el?: Partial<Record<Role, ElementStyle>>;
 }
 
@@ -87,6 +90,7 @@ export function mergeLooks(base: Look | undefined, over: Look | undefined): Look
     ...over,
     bg: over.bg ?? base.bg,
     sounds: { ...base.sounds, ...over.sounds },
+    effects: { ...base.effects, ...over.effects },
     el,
   };
 }

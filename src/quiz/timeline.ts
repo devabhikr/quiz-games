@@ -3,6 +3,7 @@
  * its scenes, voice lines and sounds, one after the other. Worked out from the
  * project only, so the preview, scrubbing and the exported video always match.
  */
+import { fxSlotOf, pixelEffect, type FxCue } from './look/effects';
 import { audioLength, voiceKey, type AudioItem, type Overlay, type QuizProject, type Speaker, type VoiceClip } from './model';
 import { questionCount, templateOf } from './templates';
 import type { Builder, QuizTimeline, Scene, SoundClip, VoiceLine } from './templates/types';
@@ -43,6 +44,7 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
   const sounds: SoundClip[] = [];
   const talk: TalkSpan[] = [];
   const lines: VoiceLine[] = [];
+  const effects: FxCue[] = [];
   const spans: { start: number; end: number }[] = [];
   const count = questionCount(p);
   let level = 0;
@@ -73,8 +75,13 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       return (p.blocks[x.blockIndex].voice ? clipFor(p, who, clean)?.length : null) ?? readGuess(clean);
     },
     sfx(src, at, volume = 0.8) {
-      const use = soundFor(blockLook(p, x.blockIndex), src);
+      const look = blockLook(p, x.blockIndex);
+      const use = soundFor(look, src);
       if (use) sounds.push({ src: use, start: s3(at), volume });
+      // A pixel effect on the same cue, when one is picked for that moment.
+      const slot = look.effects ? fxSlotOf(src, p.blocks[x.blockIndex].template) : null;
+      const fx = slot ? look.effects?.[slot] : '';
+      if (fx && pixelEffect(fx)) effects.push({ id: fx, start: s3(at), until: s3(at) });
     },
     clip(c) {
       sounds.push({ ...c, start: s3(c.start) });
@@ -127,7 +134,9 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       i = j + 1;
     }
   }
-  return { scenes, duration, sounds, talk, lines, spans, count };
+  // Each effect fades out where its scene ends.
+  for (const e of effects) e.until = scenes.find((s) => e.start >= s.start && e.start < s.end)?.end ?? duration;
+  return { scenes, duration, sounds, talk, lines, spans, count, effects };
 }
 
 /** Which scene is on at time t (the last one after the end). */
