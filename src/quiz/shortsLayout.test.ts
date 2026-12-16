@@ -42,3 +42,18 @@ describe('Shorts layout', () => {
     expect(stage?.[1]).toMatch(/min-width:\s*0/);
   });
 });
+
+describe('Shorts on an upright screen', () => {
+  const portrait = css.slice(css.indexOf('/* -------------------------------------------- Shorts on a tall screen */'));
+  it('stacks the editor in one column: preview, timeline, then the block editor', () => {
+    expect(portrait).toMatch(/@media \(orientation: portrait\)/);
+    expect(portrait).toMatch(/\.qz\.ed\.short \{[^}]*display: flex;[^}]*flex-direction: column/);
+    expect(portrait).toMatch(/\.qz\.ed\.short > \.ed-main \{[^}]*display: contents/);
+    const order = (sel: string) => Number(new RegExp(`${sel.replace(/[.>]/g, (m) => `\\${m}`)} \\{[^}]*order: (\\d)`).exec(portrait)?.[1]);
+    expect(order('.qz.ed.short .ed-stage')).toBeLessThan(order('.qz.ed.short > .tl'));
+    expect(order('.qz.ed.short > .tl')).toBeLessThan(order('.qz.ed.short .ed-side'));
+  });
+  it('comes last in the file, so it wins over the side-by-side layout', () => {
+    expect(css.lastIndexOf('@media (min-width: 901px)')).toBeLessThan(css.indexOf('Shorts on a tall screen'));
+  });
+});
