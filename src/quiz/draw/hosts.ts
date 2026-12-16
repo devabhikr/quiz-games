@@ -5,7 +5,7 @@
  * be (see "Hosts" in the video settings), so the final 3D pictures drop in
  * without changing any template.
  */
-import { DEFAULT_SHOULDER, type MascotPart, type Speaker } from '../model';
+import { DEFAULT_SHOULDER, hostShows, type MascotPart, type Speaker } from '../model';
 import { draw, drawMascot, ell, INK, sharpMaker, star, type Img, type MakeCanvas } from '../mascot';
 import { talking, voiceLevel } from '../talk';
 import { chunkyBox, fitText, font, rr, type Ctx } from './kit';
@@ -305,12 +305,15 @@ export function forgetHostSpots() {
   delete hostSpots.dinko;
 }
 
+/** Whether a host is drawn in this frame's block (Video settings › Hosts › Where they show). */
+export const hostShown = (f: Frame, who: Speaker) => hostShows(f.p, who, f.s.block);
+
 /** Draws the hosts (when they are on). Each talks when its own voice line plays. */
 export function drawHosts(f: Frame, places: Partial<Record<Speaker, HostPlace>>) {
   if (!f.p.hosts.on) return;
   for (const who of ['dinko', 'zubo'] as Speaker[]) {
     const at = places[who];
-    if (!at) continue;
+    if (!at || !hostShown(f, who)) continue;
     hostSpots[who] = { x: at.x + at.size / 2, y: at.y + at.size / 2, size: at.size };
     const art = f.p.hosts[who];
     drawMascot(f.c, f.a.hosts[who], { shoulder: art.shoulder ?? DEFAULT_SHOULDER[who] }, at.x, at.y, at.size, {

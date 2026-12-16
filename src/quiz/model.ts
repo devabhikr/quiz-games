@@ -264,6 +264,49 @@ export interface HostArt {
   parts: Partial<Record<MascotPart, string>>;
   /** Shoulder point the arm turns around, as a part of the picture's width and height (0..1). */
   shoulder: { x: number; y: number };
+  /** Where this host shows: the whole video (default), only the intro, only picked blocks, or nowhere. */
+  show?: HostShow;
+  /** With show 'some': the blocks (ids) this host shows in. */
+  blocks?: string[];
+}
+
+export type HostShow = 'all' | 'intro' | 'some' | 'none';
+export const HOST_SHOWS: { id: HostShow; name: string }[] = [
+  { id: 'all', name: 'Whole video' },
+  { id: 'intro', name: 'Intro only' },
+  { id: 'some', name: 'Picked blocks' },
+  { id: 'none', name: 'Hidden' },
+];
+
+/** The intros: the channel intro and the hosts' hello. */
+export const isIntroBlock = (b: Block | undefined) => !!b && (b.template === 'intro' || b.template === 'sting');
+
+/** Whether a host is drawn in the block at `index` (its voice is heard either way). */
+export function hostShows(p: QuizProject, who: Speaker, index: number): boolean {
+  if (!p.hosts.on) return false;
+  const art = p.hosts[who];
+  const mode = art.show ?? 'all';
+  if (mode === 'all') return true;
+  if (mode === 'none') return false;
+  const b = p.blocks[index];
+  if (mode === 'intro') return isIntroBlock(b);
+  return !!b && (art.blocks ?? []).includes(b.id);
+}
+
+/** Shows or hides a host in one block, switching it to "Picked blocks" (keeping where it showed before). */
+export function setHostInBlock(p: QuizProject, who: Speaker, blockId: string, on: boolean): QuizProject {
+  const art = p.hosts[who];
+  const before = p.blocks.filter((_, i) => hostShows({ ...p, hosts: { ...p.hosts, on: true } }, who, i)).map((b) => b.id);
+  const set = new Set(before);
+  if (on) set.add(blockId);
+  else set.delete(blockId);
+  const blocks = p.blocks.map((b) => b.id).filter((id) => set.has(id));
+  return { ...p, hosts: { ...p.hosts, [who]: { ...art, show: 'some', blocks } } };
+}
+/** A copied block shows the same hosts as the block it was copied from. */
+export function hostsWithCopy(h: QuizProject['hosts'], fromId: string, toId: string): QuizProject['hosts'] {
+  const one = (a: HostArt): HostArt => (a.blocks?.includes(fromId) ? { ...a, blocks: [...a.blocks, toId] } : a);
+  return { ...h, zubo: one(h.zubo), dinko: one(h.dinko) };
 }
 export const DEFAULT_SHOULDER: Record<Speaker, { x: number; y: number }> = {
   zubo: { x: 0.72, y: 0.55 },
@@ -507,14 +550,20 @@ export function fixProject(p: Partial<QuizProject> & OldProject & { id: string }
     voice: { lang, zubo: v?.zubo ?? HOST_VOICES[lang].zubo, dinko: v?.dinko ?? HOST_VOICES[lang].dinko, lines: v?.lines ?? {} },
     hosts: {
       on: p.hosts?.on ?? p.mascot?.on ?? true,
-      zubo: { parts: p.hosts?.zubo?.parts ?? {}, shoulder: p.hosts?.zubo?.shoulder ?? DEFAULT_SHOULDER.zubo },
-      dinko: { parts: p.hosts?.dinko?.parts ?? {}, shoulder: p.hosts?.dinko?.shoulder ?? DEFAULT_SHOULDER.dinko },
+      zubo: fixHost(p.hosts?.zubo, 'zubo'),
+      dinko: fixHost(p.hosts?.dinko, 'dinko'),
     },
     look: p.look && typeof p.look === 'object' ? p.look : {},
     audio: (Array.isArray(p.audio) ? p.audio : []).filter((a) => a && typeof a.src === 'string').map((a) => ({ ...newAudio(a.src, '', 0, ''), ...a })),
     ...(p.format === 'short' ? { format: 'short' as const } : {}),
     updated: p.updated ?? Date.now(),
   };
+}
+
+function fixHost(h: Partial<HostArt> | undefined, who: Speaker): HostArt {
+  const show = HOST_SHOWS.some((m) => m.id === h?.show) ? h?.show : undefined;
+  const blocks = Array.isArray(h?.blocks) ? h.blocks.filter((x) => typeof x === 'string') : undefined;
+  return { parts: h?.parts ?? {}, shoulder: h?.shoulder ?? DEFAULT_SHOULDER[who], ...(show && show !== 'all' ? { show } : {}), ...(blocks ? { blocks } : {}) };
 }
 
 function fixBlock(b: Block): Block {

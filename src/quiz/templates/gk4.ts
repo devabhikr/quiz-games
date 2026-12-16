@@ -10,7 +10,7 @@
  * slide; the round card comes in with a paint splash.
  */
 import { cardOptions, newGk4, OPTION_LETTERS, readyCards, wordsFor, type Card, type Gk4Block, type Round } from '../model';
-import { bubble, drawHosts } from '../draw/hosts';
+import { bubble, drawHosts, hostShown } from '../draw/hosts';
 import {
   background, bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, isTall, mix, OPTION_COLOURS, prog, rand, RIGHT, ROUND_COLOURS, rr, textBlock, tick, W, withScale,
 } from '../draw/kit';
@@ -422,7 +422,7 @@ function drawQuestion(f: Frame) {
     dinko: { ...G.dinko, x: G.dinko.x + oops, y: G.dinko.y + (1 - dinkoIn) * 320, jump: d.guess ? 0 : jump, thumbs: !d.guess && reveal > 0.05 },
   });
   // Dinko's guess in a bubble.
-  if (d.guess && tm.guess !== null) {
+  if (d.guess && tm.guess !== null && hostShown(f, 'dinko')) {
     const k = lt < tm.think + 0.4 ? easeOutBack(prog(lt, tm.guess - 0.1, 0.3)) : 1 - prog(lt, tm.think + 0.4, 0.25);
     const B = G.bubble;
     bubble(c, d.guess.text, B.x, B.bottom, B.w, B.tx, B.ty, k, { size: 44, bottom: true, fill: '#e9fbe0' });
