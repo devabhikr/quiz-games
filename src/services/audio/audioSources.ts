@@ -26,11 +26,22 @@ async function decodeBytes(bytes: ArrayBuffer): Promise<AudioBuffer> {
   }
 }
 
+/** Sources with their own way of reading the bytes, by the start of their name (like "media:"). */
+const readers = new Map<string, (src: string) => Promise<ArrayBuffer>>();
+export function setSourceReader(prefix: string, read: (src: string) => Promise<ArrayBuffer>) {
+  readers.set(prefix, read);
+}
+
+function readBytes(src: string): Promise<ArrayBuffer> {
+  for (const [k, read] of readers) if (src.startsWith(k)) return read(src);
+  return fetch(src).then((r) => r.arrayBuffer());
+}
+
 /** The decoded sound for a clip source (cached). */
 export function loadSource(src: string): Promise<AudioBuffer> {
   let p = cache.get(src);
   if (!p) {
-    p = src.startsWith('sfx:') ? Promise.resolve().then(() => makeBuiltin(src)) : fetch(src).then((r) => r.arrayBuffer()).then(decodeBytes);
+    p = src.startsWith('sfx:') ? Promise.resolve().then(() => makeBuiltin(src)) : readBytes(src).then(decodeBytes);
     p.catch(() => cache.delete(src));
     cache.set(src, p);
   }

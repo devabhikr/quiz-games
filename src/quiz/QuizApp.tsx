@@ -10,9 +10,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
-import { blockPictures, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, SPEAKERS, type Block, type MascotPart, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
-import { blockAt, buildTimeline, sceneAt, type QuizTimeline } from './timeline';
+import { blockPictures, isMediaRef, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, SPEAKERS, type Block, type MascotPart, type Overlay, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
+import { blockAt, buildTimeline, overlayWindow, sceneAt, videosAt, type QuizTimeline } from './timeline';
 import { drawFrame, H, W, type Assets } from './render';
+import type { MediaEl } from './draw/kit';
+import { mediaUrl } from './media';
+import { exporting, keepPlaying, pauseAll, seekExact, showStill, whileExporting } from './editor/videoSync';
 import type { Img } from './mascot';
 import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
@@ -25,10 +28,11 @@ import { Timeline } from './editor/Timeline';
 import { BlockPanel } from './editor/BlockPanel';
 import { StylePanel, type Scope } from './editor/StylePanel';
 import { Fold, useFolds } from './editor/Fold';
+import { AudioFold } from './editor/MediaPanels';
 import { hitAt, type Hit } from './look/active';
 import { loadFonts } from './look/fonts';
 import { mergeLooks, type Look, type Role } from './look/types';
-import { drawShortFrame, readyOf, SHORT_MAX, SHORT_QUALITIES, shortRounds, shortsProject } from './shorts';
+import { drawShortFrame, type ShortExtra, readyOf, SHORT_MAX, SHORT_QUALITIES, shortRounds, shortsProject } from './shorts';
 import { clock, download, fileName, loadImage, makeCanvas, move, newId, readPicture, pickPicture } from './editor/util';
 
 const PREVIEW_SCALE = 2 / 3; // 1280 × 720
@@ -161,6 +165,94 @@ function useAssets(p: QuizProject | null): LoadedAssets | null {
   return assets;
 }
 
+/** Your own files the video shows, loaded once (videos shared; pictures small for the preview). */
+interface LoadedMedia {
+  preview: Map<string, MediaEl>;
+  full: Map<string, MediaEl>;
+  /** Files that are not in this browser. */
+  missing: Set<string>;
+  /** Goes up when a video has a new frame to show. */
+  version: number;
+}
+
+/** Which kind each picture or video file is shown as (sounds are only in the mix). */
+function shownMedia(p: QuizProject): Map<string, 'video' | 'image'> {
+  const out = new Map<string, 'video' | 'image'>();
+  for (const b of p.blocks) {
+    if (b.template === 'media' && isMediaRef(b.src)) out.set(b.src, b.kind);
+    for (const o of b.overlays ?? []) if (isMediaRef(o.src)) out.set(o.src, o.kind);
+  }
+  return out;
+}
+
+function useMedia(p: QuizProject | null): LoadedMedia {
+  const els = useRef(new Map<string, { kind: 'video' | 'image'; full: MediaEl; small: MediaEl }>());
+  const [missing, setMissing] = useState<Set<string>>(() => new Set());
+  const [version, setVersion] = useState(0);
+  const want = useMemo(() => (p ? [...shownMedia(p)].map(([k, v]) => `${v}|${k}`).join('\n') : ''), [p]);
+  const audio = useMemo(() => (p ? (p.audio ?? []).map((a) => a.src).join('\n') : ''), [p]);
+  useEffect(() => {
+    let alive = true;
+    const bump = () => alive && !exporting() && setVersion((v) => v + 1);
+    (async () => {
+      const list = want ? want.split('\n').map((x) => x.split('|') as ['video' | 'image', string]) : [];
+      const gone = new Set<string>();
+      await Promise.all(
+        list.map(async ([kind, ref]) => {
+          if (els.current.get(ref)?.kind === kind) return;
+          const url = await mediaUrl(ref);
+          if (!url) {
+            gone.add(ref);
+            return;
+          }
+          try {
+            if (kind === 'image') {
+              const img = await loadImage(url);
+              els.current.set(ref, { kind, full: { kind: 'image', img }, small: { kind: 'image', img: shrink(img, PREVIEW_MAX) } });
+            } else {
+              const video = document.createElement('video');
+              video.muted = true;
+              video.playsInline = true;
+              video.preload = 'auto';
+              video.crossOrigin = 'anonymous';
+              video.addEventListener('loadeddata', bump);
+              video.addEventListener('seeked', bump);
+              video.src = url;
+              const el: MediaEl = { kind: 'video', video };
+              els.current.set(ref, { kind, full: el, small: el });
+            }
+          } catch {
+            gone.add(ref);
+          }
+        }),
+      );
+      // Sounds of your own: only checked, so a missing one can be shown.
+      await Promise.all((audio ? audio.split('\n') : []).map(async (ref) => (isMediaRef(ref) && !(await mediaUrl(ref)) ? gone.add(ref) : undefined)));
+      if (!alive) return;
+      const keep = new Set(list.map((x) => x[1]));
+      for (const [k, v] of [...els.current]) {
+        if (keep.has(k)) continue;
+        if (v.full.kind === 'video') v.full.video.removeAttribute('src');
+        els.current.delete(k);
+      }
+      setMissing(gone);
+      bump();
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [want, audio]);
+  return useMemo(() => {
+    const preview = new Map<string, MediaEl>();
+    const full = new Map<string, MediaEl>();
+    for (const [k, v] of els.current) {
+      preview.set(k, v.small);
+      full.set(k, v.full);
+    }
+    return { preview, full, missing, version };
+  }, [missing, version]);
+}
+
 type Update = (f: (p: QuizProject) => QuizProject) => void;
 
 /** Making the hosts' voices: shared by Video settings and the preview's note. */
@@ -260,7 +352,8 @@ export function QuizApp() {
         copy.id = Math.random().toString(36).slice(2, 10);
         if (copy.template === 'gk4') copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
         else if (isRound(copy)) copy.cards = copy.cards.map((c) => ({ ...c, id: Math.random().toString(36).slice(2, 10) }));
-        else if (copy.template !== 'sting') copy.lines = copy.lines.map((l) => ({ ...l, id: Math.random().toString(36).slice(2, 10) }));
+        else if (copy.template === 'intro' || copy.template === 'outro') copy.lines = copy.lines.map((l) => ({ ...l, id: Math.random().toString(36).slice(2, 10) }));
+        if (copy.overlays) copy.overlays = copy.overlays.map((o) => ({ ...o, id: Math.random().toString(36).slice(2, 10) }));
         const blocks = q.blocks.slice();
         blocks.splice(i + 1, 0, copy);
         setSelected(copy.id);
@@ -340,8 +433,35 @@ export function QuizApp() {
     [update],
   );
 
-  const assets = useAssets(p);
+  /** An overlay was dragged or resized on the preview. */
+  const moveOverlay = useCallback(
+    (blockId: string, id: string, box: OverlayBox) => setBlock(blockId, (b) => ({ ...b, overlays: (b.overlays ?? []).map((o) => (o.id === id ? { ...o, ...box } : o)) })),
+    [setBlock],
+  );
+  const pickOverlay = useCallback((blockId: string) => {
+    setSelected(blockId);
+    setTab('content');
+  }, []);
+
+  const loaded = useAssets(p);
+  const media = useMedia(p);
+  const assets = useMemo(
+    () => (loaded ? { preview: { ...loaded.preview, media: media.preview }, full: (h: number) => ({ ...loaded.full(h), media: media.full }) } : null),
+    [loaded, media],
+  );
   const tl = useMemo(() => (p ? buildTimeline(p) : null), [p]);
+  /** One of your own sounds was dragged along the sound row to time t. */
+  const moveAudio = useCallback(
+    (id: string, t: number) =>
+      update((q) => {
+        const spans = buildTimeline(q).spans;
+        let bi = spans.findIndex((s) => t >= s.start && t < s.end);
+        if (bi < 0) bi = t <= 0 ? 0 : spans.length - 1;
+        if (bi < 0) return q;
+        return { ...q, audio: (q.audio ?? []).map((a) => (a.id === id ? { ...a, block: q.blocks[bi].id, at: Math.max(0, Math.round((t - spans[bi].start) * 10) / 10), whole: false } : a)) };
+      }),
+    [update],
+  );
   const voices = useVoiceMaker(p, tl, update);
   const seek = useCallback((t: number) => seekRef.current(t), []);
   const focusCard = useCallback(
@@ -437,21 +557,21 @@ export function QuizApp() {
           {tab === 'style' ? (
             <StylePanel p={p} block={block} role={role} setRole={setRole} scope={scope} setScope={setScope} setLook={setLook} copyToRounds={copyToRounds} />
           ) : block ? (
-            <BlockPanel p={p} block={block} index={index} before={before} setBlock={setBlock} onMove={moveBlock} onCopy={copyBlock} onDelete={deleteBlock} onFocusCard={focusCard} />
+            <BlockPanel p={p} block={block} index={index} before={before} span={tl.spans[index]} missing={media.missing} setBlock={setBlock} onMove={moveBlock} onCopy={copyBlock} onDelete={deleteBlock} onFocusCard={focusCard} />
           ) : (
-            <VideoPanel p={p} update={update} voices={voices} />
+            <VideoPanel p={p} tl={tl} update={update} voices={voices} missing={media.missing} />
           )}
         </aside>
         <section className="ed-stage">
           {assets ? (
-            <Preview p={p} tl={tl} assets={assets.preview} time={time} setTime={setTime} seekRef={seekRef} voices={voices} outline={tab === 'style' && block ? { blockId: block.id, role } : null} onPick={pickPart} onMovePart={movePart} />
+            <Preview p={p} tl={tl} assets={assets.preview} time={time} setTime={setTime} seekRef={seekRef} voices={voices} outline={tab === 'style' && block ? { blockId: block.id, role } : null} onPick={pickPart} onMovePart={movePart} selectedId={selected} onPickOverlay={pickOverlay} onMoveOverlay={moveOverlay} />
           ) : (
             <div className="qz-loading">Loading pictures…</div>
           )}
           {assets && <ExportPanel p={p} tl={tl} full={assets.full} />}
         </section>
       </div>
-      <Timeline p={p} tl={tl} time={time} selected={selected} onSelect={setSelected} onSeek={seek} onMove={moveBlock} onAdd={addBlock} onStretch={stretchCard} />
+      <Timeline p={p} tl={tl} time={time} selected={selected} onSelect={setSelected} onSeek={seek} onMove={moveBlock} onAdd={addBlock} onStretch={stretchCard} onMoveAudio={moveAudio} />
     </div>
   );
 }
@@ -460,7 +580,7 @@ export function QuizApp() {
 
 type FoldBits = { open: boolean; onToggle: () => void };
 
-const VideoPanel = memo(function VideoPanel({ p, update, voices }: { p: QuizProject; update: Update; voices: VoiceMaker }) {
+const VideoPanel = memo(function VideoPanel({ p, tl, update, voices, missing }: { p: QuizProject; tl: QuizTimeline; update: Update; voices: VoiceMaker; missing: Set<string> }) {
   const folds = useFolds('video', 'look');
   return (
     <div className="bp" data-testid="video-panel">
@@ -472,6 +592,7 @@ const VideoPanel = memo(function VideoPanel({ p, update, voices }: { p: QuizProj
       </div>
       <LookSection p={p} update={update} fold={folds.fold('look')} />
       <VoiceSection p={p} update={update} voices={voices} fold={folds.fold('voices')} />
+      <AudioFold p={p} tl={tl} update={update} missing={missing} fold={folds.fold('audio')} />
       <HostsSection p={p} update={update} fold={folds.fold('hosts')} />
     </div>
   );
@@ -663,6 +784,47 @@ interface PreviewProps {
   onPick: (blockId: string, role: Role) => void;
   /** A part was dragged to a new place (page pixels from where the game puts it). */
   onMovePart: (blockId: string, role: Role, dx: number, dy: number) => void;
+  /** The block whose overlays show their frame and corner handle. */
+  selectedId: string | null;
+  /** An overlay was tapped, or dragged or resized (its new box, page pixels). */
+  onPickOverlay: (blockId: string) => void;
+  onMoveOverlay: (blockId: string, id: string, box: OverlayBox) => void;
+}
+
+type OverlayBox = Pick<Overlay, 'x' | 'y' | 'w' | 'h'>;
+
+/** An overlay being dragged (move) or resized from its corner (size). */
+interface OverlayDrag {
+  blockId: string;
+  id: string;
+  mode: 'move' | 'size';
+  x0: number;
+  y0: number;
+  from: OverlayBox;
+  box: OverlayBox;
+  moved: boolean;
+  pointer: number;
+}
+
+/** The corner handle of an overlay, page pixels. */
+const HANDLE = 46;
+
+/** The overlays showing at time t (the last one is on top). */
+function overlaysOn(p: QuizProject, tl: QuizTimeline, t: number): { block: Block; o: Overlay }[] {
+  if (!tl.scenes.length) return [];
+  const bi = blockAt(tl, t);
+  const b = p.blocks[bi];
+  const span = tl.spans[bi];
+  if (!b || !span) return [];
+  return (b.overlays ?? []).filter((o) => {
+    const w = overlayWindow(o, span.start, span.end);
+    return !!w && t >= w.start && t < w.end;
+  }).map((o) => ({ block: b, o }));
+}
+
+/** The project with one overlay in a new box (while it is dragged). */
+function withOverlay(p: QuizProject, blockId: string, id: string, box: OverlayBox): QuizProject {
+  return { ...p, blocks: p.blocks.map((b) => (b.id === blockId ? { ...b, overlays: (b.overlays ?? []).map((o) => (o.id === id ? { ...o, ...box } : o)) } : b)) };
 }
 
 interface Drag {
@@ -679,15 +841,16 @@ interface Drag {
   pointer: number;
 }
 
-function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPick, onMovePart }: PreviewProps) {
+function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPick, onMovePart, selectedId, onPickOverlay, onMoveOverlay }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false);
   const player = useRef(new QuizPlayer());
   const scratch = useRef<[HTMLCanvasElement, HTMLCanvasElement] | null>(null);
-  const live = useRef({ p, tl, assets, outline });
-  live.current = { p, tl, assets, outline };
+  const live = useRef({ p, tl, assets, outline, selectedId });
+  live.current = { p, tl, assets, outline, selectedId };
   const hits = useRef<Hit[]>([]);
   const drag = useRef<Drag | null>(null);
+  const ovDrag = useRef<OverlayDrag | null>(null);
   const pw = Math.round(W * PREVIEW_SCALE);
   const ph = Math.round(H * PREVIEW_SCALE);
   const paint = useCallback(
@@ -697,7 +860,11 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
       scratch.current ??= [makeCanvas(pw, ph), makeCanvas(pw, ph)];
       const { tl, assets, outline } = live.current;
       const d = drag.current;
-      const p = d?.moved ? withMoved(live.current.p, d.blockId, d.role, d.dx, d.dy) : live.current.p;
+      const od = ovDrag.current;
+      let p = d?.moved ? withMoved(live.current.p, d.blockId, d.role, d.dx, d.dy) : live.current.p;
+      if (od?.moved) p = withOverlay(p, od.blockId, od.id, od.box);
+      if (still) showStill(assets.media, videosAt(p, tl, t));
+      else keepPlaying(assets.media, videosAt(p, tl, t));
       // Where each part was drawn is kept only for a still picture (to find taps); playing skips it.
       const found: Hit[] | undefined = still ? [] : undefined;
       drawFrame(c, p, tl, assets, t, PREVIEW_SCALE, () => scratch.current!, found);
@@ -714,12 +881,28 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
         for (const h of found ?? []) if (h.role === outline.role) c.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8);
         c.restore();
       }
+      // The picked block's overlays: a frame and a corner to resize from.
+      if (still)
+        for (const { block, o } of overlaysOn(p, tl, t)) {
+          if (block.id !== live.current.selectedId) continue;
+          const k = PREVIEW_SCALE;
+          c.save();
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          c.setLineDash([8, 6]);
+          c.lineWidth = 2;
+          c.strokeStyle = '#ffd23f';
+          c.strokeRect(o.x * k, o.y * k, o.w * k, o.h * k);
+          c.setLineDash([]);
+          c.fillStyle = '#ffd23f';
+          c.fillRect((o.x + o.w - HANDLE / 2) * k, (o.y + o.h - HANDLE / 2) * k, (HANDLE / 2) * k, (HANDLE / 2) * k);
+          c.restore();
+        }
     },
     [pw, ph],
   );
   useEffect(() => {
     if (!playing) paint(Math.min(time, tl.duration), true);
-  }, [p, tl, assets, time, playing, paint, outline]);
+  }, [p, tl, assets, time, playing, paint, outline, selectedId]);
   // Fonts picked in a look load in the background: draw again when they arrive.
   const fontIds = lookFonts(p).join(',');
   useEffect(() => {
@@ -740,6 +923,20 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (playing || !tl.scenes.length) return;
     const { x, y } = at(e);
+    // Your own pictures and videos are on top: they are found first.
+    const px = x / PREVIEW_SCALE;
+    const py = y / PREVIEW_SCALE;
+    const on = overlaysOn(p, tl, time);
+    for (let i = on.length - 1; i >= 0; i--) {
+      const { block, o } = on[i];
+      if (px < o.x || px > o.x + o.w || py < o.y || py > o.y + o.h) continue;
+      const corner = px > o.x + o.w - HANDLE && py > o.y + o.h - HANDLE;
+      onPickOverlay(block.id);
+      const box = { x: o.x, y: o.y, w: o.w, h: o.h };
+      ovDrag.current = { blockId: block.id, id: o.id, mode: corner ? 'size' : 'move', x0: px, y0: py, from: box, box, moved: false, pointer: e.pointerId };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
     const bi = blockAt(tl, time);
     const b = p.blocks[bi];
     if (!b) return;
@@ -752,6 +949,23 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const moveP = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const od = ovDrag.current;
+    if (od && od.pointer === e.pointerId) {
+      const { x, y } = at(e);
+      const dx = x / PREVIEW_SCALE - od.x0;
+      const dy = y / PREVIEW_SCALE - od.y0;
+      if (!od.moved && Math.hypot(dx, dy) < 8) return;
+      od.moved = true;
+      const f = od.from;
+      if (od.mode === 'move') od.box = { ...f, x: Math.round(f.x + dx), y: Math.round(f.y + dy) };
+      else {
+        // Resized from the corner, keeping its shape.
+        const w = Math.max(80, Math.min(W * 1.5, f.w + Math.max(dx, (dy * f.w) / f.h)));
+        od.box = { ...f, w: Math.round(w), h: Math.round((w * f.h) / f.w) };
+      }
+      paint(Math.min(time, tl.duration), true);
+      return;
+    }
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     const { x, y } = at(e);
@@ -762,6 +976,12 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
     paint(Math.min(time, tl.duration), true);
   };
   const up = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const od = ovDrag.current;
+    if (od && od.pointer === e.pointerId) {
+      ovDrag.current = null;
+      if (od.moved) onMoveOverlay(od.blockId, od.id, od.box);
+      return;
+    }
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     drag.current = null;
@@ -772,6 +992,7 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
   const stop = useCallback(() => {
     run.current++;
     player.current.stop();
+    pauseAll(live.current.assets.media);
     setPlaying(false);
   }, []);
   useEffect(() => () => player.current.stop(), []);
@@ -926,7 +1147,7 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
     try {
       // Fonts picked in the looks must be loaded, or the video falls back to another font.
       await loadFonts(lookFonts(p), 8000);
-      const res = await exportFrames(
+      const res = await whileExporting(() => exportFrames(
         {
           width,
           height,
@@ -935,11 +1156,15 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
           bitrate: q.bitrate,
           container: mp4 ? 'mp4' : 'webm',
           sound: tl.sounds.length ? () => mixQuiz(tl.sounds, tl.duration) : undefined,
-          drawFrame: (c, t) => drawFrame(c.getContext('2d')!, p, tl, assets, t, scale, () => scratch),
+          drawFrame: async (c, t) => {
+            // Your own videos go to their exact frame first.
+            await seekExact(assets.media, videosAt(p, tl, t));
+            drawFrame(c.getContext('2d')!, p, tl, assets, t, scale, () => scratch);
+          },
         },
         setProg,
-        ctl.current.signal,
-      );
+        ctl.current?.signal,
+      ));
       download(res.blob, `${fileName(p.title)}-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
       setMsg(`Saved: ${res.width} × ${res.height}, ${q.fps} fps, ${clock(tl.duration)}${res.audio ? '' : ', no sound'}. It took ${clock((Date.now() - began) / 1000)}.${res.audioWarning ? ` ${res.audioWarning}` : ''}`);
     } catch (e) {
@@ -1003,7 +1228,14 @@ function ShortExport({ p, full }: { p: QuizProject; full: (height: number) => As
   const most = round ? readyOf(round).length : 0;
   const [n, setN] = useState(3);
   const count = Math.max(1, Math.min(n, most || 1));
-  const sp = useMemo(() => (round ? shortsProject(p, round.id, count) : null), [p, round, count]);
+  /** A "Your video / picture" block at the start or end of the Short (an ad, a promo). */
+  const owns = p.blocks.filter((b) => b.template === 'media' && b.src);
+  const [extra, setExtra] = useState('');
+  const extraOf = (v: string): ShortExtra | null => {
+    const [where, id] = v.split(':');
+    return id && owns.some((b) => b.id === id) ? { id, where: where === 'end' ? 'end' : 'start' } : null;
+  };
+  const sp = useMemo(() => (round ? shortsProject(p, round.id, count, extraOf(extra)) : null), [p, round, count, extra]);
   const stl = useMemo(() => (sp ? buildTimeline(sp) : null), [sp]);
   const [qid, setQid] = useState<(typeof SHORT_QUALITIES)[number]['id']>('s2160p60');
   const [mp4Ok, setMp4Ok] = useState<Record<string, boolean> | null>(null);
@@ -1041,7 +1273,7 @@ function ShortExport({ p, full }: { p: QuizProject; full: (height: number) => As
     const began = Date.now();
     try {
       await loadFonts(lookFonts(p), 8000);
-      const res = await exportFrames(
+      const res = await whileExporting(() => exportFrames(
         {
           width: q.width,
           height: q.height,
@@ -1050,11 +1282,14 @@ function ShortExport({ p, full }: { p: QuizProject; full: (height: number) => As
           bitrate: q.bitrate,
           container: mp4 ? 'mp4' : 'webm',
           sound: stl.sounds.length ? () => mixQuiz(stl.sounds, stl.duration) : undefined,
-          drawFrame: (c, t) => drawShortFrame(c.getContext('2d')!, q.width, q.height, sp, stl, assets, t, scratch, p.title),
+          drawFrame: async (c, t) => {
+            await seekExact(assets.media, videosAt(sp, stl, t));
+            drawShortFrame(c.getContext('2d')!, q.width, q.height, sp, stl, assets, t, scratch, p.title);
+          },
         },
         setProg,
-        ctl.current.signal,
-      );
+        ctl.current?.signal,
+      ));
       download(res.blob, `${fileName(p.title)}-short-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
       setMsg(`Saved: ${res.width} × ${res.height}, ${q.fps} fps, ${clock(stl.duration)}${res.audio ? '' : ', no sound'}. It took ${clock((Date.now() - began) / 1000)}.`);
     } catch (e) {
@@ -1088,6 +1323,21 @@ function ShortExport({ p, full }: { p: QuizProject; full: (height: number) => As
             ))}
           </select>
         </label>
+        {owns.length > 0 && (
+          <label>
+            Your video{' '}
+            <select value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Your video in the Short" data-testid="short-extra">
+              <option value="">None</option>
+              {owns.map((b) =>
+                (['start', 'end'] as const).map((w) => (
+                  <option key={`${w}${b.id}`} value={`${w}:${b.id}`}>
+                    {(b.template === 'media' && b.name) || 'Your video'} at the {w}
+                  </option>
+                )),
+              )}
+            </select>
+          </label>
+        )}
         <span className={long ? 'qz-warn' : 'qz-muted'} data-testid="short-length">
           {clock(stl.duration)}
           {long ? ' (over 1 minute: take a question out, or make the timer shorter)' : ''}

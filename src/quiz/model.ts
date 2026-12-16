@@ -51,7 +51,7 @@ export interface Card {
 /** The game rounds made from the shared game card (each has its own template file and look). */
 export type GameId = 'tf' | 'avb' | 'odd' | 'emoji' | 'animal' | 'letter' | 'country';
 export const GAME_IDS: GameId[] = ['tf', 'avb', 'odd', 'emoji', 'animal', 'letter', 'country'];
-export type TemplateId = 'sting' | 'intro' | 'gk4' | GameId | 'outro';
+export type TemplateId = 'sting' | 'intro' | 'gk4' | GameId | 'outro' | 'media';
 
 interface BlockBase {
   id: string;
@@ -62,6 +62,66 @@ interface BlockBase {
   music: boolean;
   /** This block's own style (box, font, colours, animations, positions); on top of the video's style. */
   look?: Look;
+  /** Your own pictures and videos on top of this block (an ad, a logo, a promo). */
+  overlays?: Overlay[];
+}
+
+// ------------------------------------------------------------- your own files
+
+/**
+ * Your own video, picture and sound files are big, so they are kept in their
+ * own store in this browser (see media.ts) and the project only keeps a
+ * reference to them: "media:<id>".
+ */
+export const MEDIA = 'media:';
+export const isMediaRef = (src: string | null | undefined): src is string => !!src && src.startsWith(MEDIA);
+export type MediaKind = 'video' | 'image' | 'audio';
+
+/** A picture or video in a box on top of a block. Places are on the 1920 × 1080 page. */
+export interface Overlay {
+  id: string;
+  src: string;
+  kind: 'video' | 'image';
+  /** The file's name (shown in the editor). */
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Seconds after the block starts when it shows. */
+  start: number;
+  /** Seconds after the block starts when it goes; 0 = until the block ends. */
+  end: number;
+  /** How it comes in (an entrance from the style library) and goes out. */
+  enter: string;
+  /** Videos: the video's own length (s), its loudness and mute. */
+  length: number;
+  volume: number;
+  mute: boolean;
+}
+
+/** Your own sound (a voice-over, an ad, any mp3/wav/m4a) on the voice row. */
+export interface AudioItem {
+  id: string;
+  src: string;
+  name: string;
+  /** The file's length (s). */
+  length: number;
+  /** It starts `at` seconds after the start of block `block` (so it moves with that block). */
+  block: string;
+  at: number;
+  /** Plays from the very start of the video to its end (or until the sound ends). */
+  whole: boolean;
+  /** Parts cut off the start and the end of the file (s). */
+  trimStart: number;
+  trimEnd: number;
+  volume: number;
+  fadeIn: number;
+  fadeOut: number;
+  /** The music gets quieter under it. */
+  duckMusic: boolean;
+  /** It gets quieter itself while the hosts talk (for a sound bed under the whole video). */
+  underVoices: boolean;
 }
 /** The short channel intro (about 5 seconds) that opens every video. */
 export type StingStyle = 'pop' | 'splash' | 'stars';
@@ -147,7 +207,29 @@ export interface GameBlock extends BlockBase {
   /** Dinko makes a (wrong) guess before the timer. */
   dinkoGuess: boolean;
 }
-export type Block = StingBlock | IntroBlock | Gk4Block | GameBlock | OutroBlock;
+/** Your own video or picture, full screen, anywhere on the timeline (an ad, a promo, a whole video). */
+export interface MediaBlock extends BlockBase {
+  template: 'media';
+  /** "media:<id>", or '' before a file is picked. */
+  src: string;
+  kind: 'video' | 'image';
+  name: string;
+  /** Fit shows all of it (bars of `bg` around it); fill covers the screen (edges cut off). */
+  fit: 'fit' | 'fill';
+  bg: string;
+  /** A picture's length on screen (s). */
+  seconds: number;
+  /** A video's own length (s), kept when the file is added. */
+  length: number;
+  /** Seconds cut off the start and the end of the video. */
+  trimStart: number;
+  trimEnd: number;
+  volume: number;
+  mute: boolean;
+  /** Zubo and Dinko stand in the corners over it. */
+  hosts: boolean;
+}
+export type Block = StingBlock | IntroBlock | Gk4Block | GameBlock | OutroBlock | MediaBlock;
 /** A game round (any game). */
 export type RoundBlock = Gk4Block | GameBlock;
 export const isGame = (b: Block): b is GameBlock => (GAME_IDS as string[]).includes(b.template);
@@ -210,6 +292,8 @@ export interface QuizProject {
   hosts: { on: boolean; zubo: HostArt; dinko: HostArt };
   /** The style of the whole video (each block can change it further). Empty = each game's own look. */
   look: Look;
+  /** Your own sounds on the voice row. */
+  audio: AudioItem[];
   updated: number;
 }
 
@@ -284,6 +368,43 @@ export function newGk4(difficulty: Round = 'easy', cards: Card[] = [newCard(), n
   return { id: uid(), template: 'gk4', voice: true, music: true, difficulty, cards, time, pause: 0.6, explain: false, dinkoGuess: true };
 }
 
+/** A new "Your video / picture" block (pick the file in its panel). */
+export function newMedia(): MediaBlock {
+  return { id: uid(), template: 'media', voice: false, music: false, src: '', kind: 'video', name: '', fit: 'fit', bg: '#000000', seconds: 5, length: 0, trimStart: 0, trimEnd: 0, volume: 1, mute: false, hosts: false };
+}
+
+/** How long a "Your video / picture" block lasts (s). */
+export function mediaLength(b: MediaBlock): number {
+  if (b.kind === 'image' || !b.src || !(b.length > 0)) return Math.max(0.5, b.seconds || 5);
+  return Math.max(0.5, b.length - b.trimStart - b.trimEnd);
+}
+
+/** A new overlay in the top right corner, for the whole block. */
+export function newOverlay(src: string, kind: Overlay['kind'], name: string, length = 0, ratio = 16 / 9): Overlay {
+  const w = 560;
+  const h = Math.round(w / (ratio > 0 ? ratio : 16 / 9));
+  return { id: uid(), src, kind, name, x: 1920 - w - 60, y: 60, w, h, start: 0, end: 0, enter: 'pop', length, volume: 1, mute: false };
+}
+
+/** A new sound of your own, starting `at` seconds into block `block`. */
+export function newAudio(src: string, name: string, length: number, block: string, at = 0): AudioItem {
+  return { id: uid(), src, name, length, block, at, whole: false, trimStart: 0, trimEnd: 0, volume: 1, fadeIn: 0, fadeOut: 0, duckMusic: true, underVoices: false };
+}
+
+/** How long a sound of your own plays (s), before the end of the video cuts it. */
+export const audioLength = (a: AudioItem) => Math.max(0, a.length - a.trimStart - a.trimEnd);
+
+/** Every file of your own the project uses ("media:<id>"). */
+export function mediaRefs(p: Pick<QuizProject, 'blocks' | 'audio'>): string[] {
+  const out = new Set<string>();
+  for (const b of p.blocks) {
+    if (b.template === 'media' && isMediaRef(b.src)) out.add(b.src);
+    for (const o of b.overlays ?? []) if (isMediaRef(o.src)) out.add(o.src);
+  }
+  for (const a of p.audio ?? []) if (isMediaRef(a.src)) out.add(a.src);
+  return [...out];
+}
+
 export function newGameCard(over: Partial<GameCard> = {}): GameCard {
   return { id: uid(), prompt: '', answer: '', picture: null, picture2: null, items: [], pick: 0, truth: true, explanation: '', time: null, ...over };
 }
@@ -321,6 +442,7 @@ export function newProject(id: string): QuizProject {
     voice: { lang: 'en', ...HOST_VOICES.en, lines: {} },
     hosts: { on: true, zubo: { parts: {}, shoulder: DEFAULT_SHOULDER.zubo }, dinko: { parts: {}, shoulder: DEFAULT_SHOULDER.dinko } },
     look: {},
+    audio: [],
     updated: Date.now(),
   };
 }
@@ -382,11 +504,23 @@ export function fixProject(p: Partial<QuizProject> & OldProject & { id: string }
       dinko: { parts: p.hosts?.dinko?.parts ?? {}, shoulder: p.hosts?.dinko?.shoulder ?? DEFAULT_SHOULDER.dinko },
     },
     look: p.look && typeof p.look === 'object' ? p.look : {},
+    audio: (Array.isArray(p.audio) ? p.audio : []).filter((a) => a && typeof a.src === 'string').map((a) => ({ ...newAudio(a.src, '', 0, ''), ...a })),
     updated: p.updated ?? Date.now(),
   };
 }
 
 function fixBlock(b: Block): Block {
+  const out = fixBlockBody(b);
+  if (!Array.isArray(b.overlays)) {
+    delete out.overlays;
+    return out;
+  }
+  out.overlays = b.overlays.filter((o) => o && typeof o.src === 'string').map((o) => ({ ...newOverlay(o.src, o.kind === 'video' ? 'video' : 'image', ''), ...o }));
+  return out;
+}
+
+function fixBlockBody(b: Block): Block {
+  if (b.template === 'media') return { ...newMedia(), ...b };
   if (b.template === 'gk4') {
     const d = newGk4(b.difficulty);
     return { ...d, ...b, cards: (b.cards ?? []).map((c) => ({ ...newCard(), ...c, options: [...(c.options ?? []), '', '', '', ''].slice(0, 4), optionPictures: [...(c.optionPictures ?? []), null, null, null, null].slice(0, 4) })) };

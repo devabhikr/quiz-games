@@ -17,7 +17,12 @@ export interface Assets {
   /** Each host's parts (built-in, or your own pictures). */
   hosts: Record<Speaker, Record<MascotPart, Img>>;
   makeCanvas: MakeCanvas;
+  /** Your own pictures and videos ("media:<id>"), when loaded. A missing one draws a note to add it again. */
+  media?: Map<string, MediaEl>;
 }
+
+/** A loaded file of your own: a picture, or a video (set to the right frame before drawing). */
+export type MediaEl = { kind: 'image'; img: Img } | { kind: 'video'; video: HTMLVideoElement };
 
 export const W = 1920;
 export const H = 1080;

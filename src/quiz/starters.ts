@@ -5,13 +5,14 @@ import { blankProject, isRound, newGame, newIntro, newOutro, newProject, newStin
 import { templateOf, TEMPLATES } from './templates';
 
 /** The games a video can be built from, in menu order (every round template). */
-export const GAME_KINDS: TemplateId[] = TEMPLATES.map((t) => t.id).filter((id) => id !== 'sting' && id !== 'intro' && id !== 'outro');
+export const GAME_KINDS: TemplateId[] = TEMPLATES.map((t) => t.id).filter((id) => id !== 'sting' && id !== 'intro' && id !== 'outro' && id !== 'media');
 
 /** The title a new video gets (Zubo says it in the intro). */
 export const GAME_TITLES: Record<TemplateId, string> = {
   sting: 'Quiz',
   intro: 'Quiz',
   outro: 'Quiz',
+  media: 'My video',
   gk4: 'General Knowledge Quiz',
   tf: 'True or False Quiz',
   animal: 'Guess the Animal',

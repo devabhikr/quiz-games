@@ -13,6 +13,7 @@ import { templateOf } from './templates';
 import type { Frame, Scene } from './templates/types';
 import { blockLook, sceneAt, TRANS, type QuizTimeline } from './timeline';
 import { setActive, type Hit } from './look/active';
+import { drawOverlays } from './draw/media';
 
 export { H, W, type Assets } from './draw/kit';
 export { optionBoxes } from './templates/gk4';
@@ -23,6 +24,8 @@ function drawScene(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, s: Scene
   setActive(blockLook(p, s.block), hits, f.lt);
   try {
     templateOf(s.template).draw(f);
+    setActive({});
+    drawOverlays(f);
   } finally {
     setActive({});
     c.restore();

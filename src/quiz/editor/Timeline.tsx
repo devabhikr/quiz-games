@@ -6,13 +6,14 @@
  *
  * Under the blocks, like ProDraw: the scene track (each question is a bar;
  * drag its right edge to give it more or less time to think) and the voice
- * track (when Zubo and Dinko talk; click a bar to hear it from there).
+ * track (when Zubo and Dinko talk; click a bar to hear it from there), and a
+ * row for your own sounds (drag one to move it).
  */
 import { useMemo, useRef, useState } from 'react';
-import { isRound, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
+import { audioLength, isRound, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
 import { COMING_SOON, TEMPLATES, templateOf } from '../templates';
 import { GameThumb } from './GamePicker';
-import type { QuizTimeline } from '../timeline';
+import { audioStart, type QuizTimeline } from '../timeline';
 import { dropIndex, stripLayout } from './layout';
 import { clock } from './util';
 
@@ -27,6 +28,8 @@ interface Props {
   onAdd: (template: TemplateId) => void;
   /** A question's bar was stretched: its new time to think (seconds). */
   onStretch: (blockIndex: number, cardId: string, seconds: number) => void;
+  /** One of your own sounds was dragged to start at time t. */
+  onMoveAudio: (id: string, t: number) => void;
 }
 
 /** The question card a scene shows, and its time to think (questions only). */
@@ -46,11 +49,23 @@ const ZOOMS = [2, 4, 8, 14, 24];
 function blockProblem(b: Block): string {
   if (isRound(b)) return templateOf(b.template).count?.(b as never) ? '' : 'No questions ready yet';
   if (b.template === 'sting') return '';
+  if (b.template === 'media') return b.src ? '' : 'Pick a video or picture';
   if (!b.lines.some((l) => l.text.trim())) return 'No lines';
   return '';
 }
 
-export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAdd, onStretch }: Props) {
+export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAdd, onStretch, onMoveAudio }: Props) {
+  /** A sound of your own being dragged along its row. */
+  const [slide, setSlide] = useState<{ id: string; x0: number; dx: number; pointer: number } | null>(null);
+  const own = useMemo(
+    () =>
+      (p.audio ?? []).flatMap((a) => {
+        const start = audioStart(p, tl.spans, a);
+        if (start === null || start >= tl.duration) return [];
+        return [{ a, start, end: Math.min(tl.duration, start + audioLength(a)) }];
+      }),
+    [p, tl],
+  );
   const [zoom, setZoom] = useState(1);
   const [menu, setMenu] = useState(false);
   const [drag, setDrag] = useState<{ from: number; dx: number; to: number } | null>(null);
@@ -78,7 +93,7 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
           {menu && (
             <div className="tl-menu" role="menu">
               <div className="tl-menu-head">Game rounds</div>
-              {TEMPLATES.filter((t) => t.id !== 'intro' && t.id !== 'outro').map((t) => (
+              {TEMPLATES.filter((t) => t.id !== 'intro' && t.id !== 'outro' && t.id !== 'media').map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -114,6 +129,25 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
                   </span>
                 </button>
               ))}
+              <div className="tl-menu-head">Your own</div>
+              {TEMPLATES.filter((t) => t.id === 'media').map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="menuitem"
+                  data-testid="tl-add-media"
+                  onClick={() => {
+                    setMenu(false);
+                    onAdd(t.id);
+                  }}
+                >
+                  <span className="tl-dot" style={{ background: t.colour }} />
+                  <span>
+                    <b>{t.name}</b>
+                    <small>{t.about}</small>
+                  </span>
+                </button>
+              ))}
               {COMING_SOON.length > 0 && <div className="tl-menu-soon">Coming next: {COMING_SOON.join(', ')}</div>}
             </div>
           )}
@@ -124,7 +158,7 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
         <span className="qz-muted tl-count">
           {p.blocks.length} blocks · {tl.count} questions
         </span>
-        <span className="qz-muted tl-legend">Rows: blocks, scenes (drag a question’s right edge to change its time), voices</span>
+        <span className="qz-muted tl-legend">Rows: blocks, scenes (drag a question’s right edge to change its time), voices, your own sounds</span>
         <div className="qz-grow" />
         <button type="button" className="btn icon" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0}>
           −
@@ -142,7 +176,7 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
           onSeek(strip.toTime(localX(e.clientX)));
         }}
       >
-        <div className="tl-inner" style={{ width: strip.width + 24 }}>
+        <div className={`tl-inner${own.length ? ' has-own' : ''}`} style={{ width: strip.width + 24 }}>
           {p.blocks.map((b, i) => {
             const at = strip.blocks[i];
             if (!at) return null;
@@ -272,6 +306,39 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
                 }}
               >
                 {w > 16 ? (v.who === 'zubo' ? 'Z' : 'D') : ''}
+              </div>
+            );
+          })}
+          {own.map(({ a, start, end }) => {
+            const live = slide?.id === a.id ? slide : null;
+            const x0 = strip.toX(start) + (live?.dx ?? 0);
+            const w = Math.max(6, strip.toX(end) - strip.toX(start));
+            return (
+              <div
+                key={`a${a.id}`}
+                className={`tl-own${a.whole ? ' whole' : ''}`}
+                data-testid="tl-own"
+                style={{ left: x0 + 12, width: w }}
+                title={a.whole ? `${a.name}: under the whole video` : `${a.name}: drag to move it`}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  if (a.whole) return onSeek(start);
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setSlide({ id: a.id, x0: e.clientX, dx: 0, pointer: e.pointerId });
+                }}
+                onPointerMove={(e) => {
+                  if (!slide || slide.id !== a.id || slide.pointer !== e.pointerId) return;
+                  setSlide({ ...slide, dx: e.clientX - slide.x0 });
+                }}
+                onPointerUp={() => {
+                  if (!slide || slide.id !== a.id) return;
+                  setSlide(null);
+                  if (Math.abs(slide.dx) < 4) onSeek(start);
+                  else onMoveAudio(a.id, Math.max(0, strip.toTime(strip.toX(start) + slide.dx)));
+                }}
+                onPointerCancel={() => setSlide(null)}
+              >
+                {w > 30 ? `♪ ${a.name}` : '♪'}
               </div>
             );
           })}

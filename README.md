@@ -51,6 +51,15 @@ The game template still owns the timing: a part's style only says how it looks a
 
 Under the blocks, the timeline has a **scenes** row (drag a question's right edge to give it more or less time to think, 2 to 30 seconds) and a **voices** row (when Zubo and Dinko talk; click one to jump there).
 
+### Your own video, picture and sound
+
+- **+ Add block → Your video / picture** puts your own video (MP4, WebM, MOV) or picture anywhere on the timeline: an ad, a promo, a clip, or a whole video of your own. It shows full screen, fitted (bars of a colour you pick) or filling the screen. A video lasts as long as the clip, less what you cut from its start and end, and keeps its own sound (volume, mute). A picture stays for the seconds you set. Background music and Zubo and Dinko in the corners are on/off.
+- **On top: your picture or video** (in every block's panel) puts a picture or video in a box over that block, from a start time to an end time, coming in with any entrance from the style library. Drag it on the preview to move it; drag its yellow corner to resize it. A video's sound is in the mix.
+- **Video settings → Your own sounds** adds a voice-over, an ad or any MP3/WAV/M4A, or records one with the microphone. It starts some seconds into a block (and moves with that block), or runs under the whole video. Trim, volume, fade in and out, music quieter under it, and quieter itself while the hosts talk. Drag it along the sound row under the timeline to move it.
+- All of it is in the long-video export and in Shorts (a Short can start or end with one of your video blocks), with the sound mixed into the file.
+
+Your files are kept in this browser, apart from the project (`src/quiz/media.ts`, IndexedDB `quiz-games-media`), so a big video doesn't slow down saving. On another device, or after the browser's data is cleared, a file shows "missing: add it again" until you add it back.
+
 ### Shorts
 
 Export has **Long video** and **Short**. A Short is vertical (9:16), one round with up to the questions you pick, a minute or less, 4K at 60 fps by default. The wide video sits in the middle of the tall screen over a blurred copy, with your title above.
@@ -59,7 +68,8 @@ Export has **Long video** and **Short**. A Short is vertical (9:16), one round w
 
 - `src/quiz/templates/` one file per block template: `intro.ts`, `gk4.ts` (4-option GK round), `outro.ts`. Each says how its block is timed (`build`) and drawn (`draw`). `index.ts` lists them.
 - `src/quiz/draw/` drawing helpers shared by the templates (`kit.ts`) and the hosts (`hosts.ts`).
-- `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`, `StylePanel.tsx`.
+- `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`, `StylePanel.tsx`, `MediaPanels.tsx` (your own files and sounds), `videoSync.ts` (keeps your videos on the right frame).
+- `src/quiz/media.ts` keeps your own files; `src/quiz/templates/media.ts` and `src/quiz/draw/media.ts` draw them.
 - `src/quiz/look/` the style library: `boxes.ts`, `backgrounds.ts`, `timers.ts`, `fonts.ts`, `motion.ts` (entrances, text animations), `cards.ts` (round title cards), `sounds.ts`, `presets.ts`; `active.ts` applies a look while a scene is drawn. `src/quiz/shorts.ts` makes Shorts.
 - `src/quiz/model.ts` (the project, blocks, cards, pasting a list), `timeline.ts` (lays the blocks out in time), `render.ts` (draws a frame), `talk.ts` (mouth movement), `mascot.ts`, `sound.ts` (voices, effects, music), `storage.ts`, `QuizApp.tsx` (the page).
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
