@@ -6,9 +6,9 @@
  */
 import { fillLine, newOutro, type OutroBlock } from '../model';
 import { bubble, drawHosts } from '../draw/hosts';
-import { background, bump, clamp01, easeOutBack, easeOutCubic, fitText, INK, prog, rand, textBlock, withScale } from '../draw/kit';
+import { background, bump, clamp01, easeOutBack, easeOutCubic, fitText, H, INK, isTall, prog, rand, textBlock, W, withScale } from '../draw/kit';
 import { star } from '../mascot';
-import { sayLines, STAGE, talkAt, type Talk } from './intro';
+import { sayLines, stage, talkAt, type Talk } from './intro';
 import type { Frame, Template } from './types';
 
 interface OutroData {
@@ -28,9 +28,9 @@ function draw(f: Frame) {
     const at = 0.2 + i * 0.3;
     const k = lt - at;
     if (k < 0) continue;
-    const x = 120 + r() * 1680;
+    const x = 120 + r() * (W - 240);
     const speed = 120 + r() * 90;
-    const y = 1180 - k * speed;
+    const y = H + 100 - k * speed * (H / 1080);
     if (y < -200) continue;
     const sway = Math.sin(lt * 1.6 + i) * 18;
     if (i % 3 === 2) {
@@ -56,24 +56,27 @@ function draw(f: Frame) {
     c.fill();
   }
   const tk = easeOutBack(prog(lt, 0.3, 0.5));
-  const title = fitText(c, d.title, 1500, 2, 110, 56, 900);
-  withScale(c, 960, 230, tk, () => textBlock(c, title.lines, title.size, 960, 230 + Math.sin(lt * 2) * 6, '#ffffff', INK, 900));
+  const tall = isTall();
+  const ty = tall ? 420 : 230;
+  const title = fitText(c, d.title, tall ? 960 : 1500, tall ? 3 : 2, 110, 56, 900);
+  withScale(c, W / 2, ty, tk, () => textBlock(c, title.lines, title.size, W / 2, ty + Math.sin(lt * 2) * 6, '#ffffff', INK, 900));
+  const S = stage();
   const now = talkAt(d.talks, lt);
   const wave = bump(prog(lt, 0.4, 0.6)) * 0.12;
   drawHosts(f, {
-    zubo: { ...STAGE.zubo, y: STAGE.zubo.y + (1 - easeOutCubic(prog(lt, 0, 0.6))) * 500, jump: wave },
-    dinko: { ...STAGE.dinko, y: STAGE.dinko.y + (1 - easeOutCubic(prog(lt, 0.2, 0.6))) * 500, jump: wave },
+    zubo: { ...S.zubo, y: S.zubo.y + (1 - easeOutCubic(prog(lt, 0, 0.6))) * 500, jump: wave },
+    dinko: { ...S.dinko, y: S.dinko.y + (1 - easeOutCubic(prog(lt, 0.2, 0.6))) * 500, jump: wave },
   });
   if (now) {
-    const [tx, ty] = STAGE.mouth[now.talk.who];
-    bubble(c, now.talk.text, STAGE.bubble.x, STAGE.bubble.y, STAGE.bubble.w, tx, ty, now.k, { size: 50, fill: now.talk.who === 'zubo' ? '#e6f0ff' : '#e9fbe0' });
+    const [tx, ty] = S.mouth[now.talk.who];
+    bubble(c, now.talk.text, S.bubble.x, S.bubble.y, S.bubble.w, tx, ty, now.k, { size: 50, fill: now.talk.who === 'zubo' ? '#e6f0ff' : '#e9fbe0' });
   }
   // Fade to black at the very end.
   const end = f.s.end - f.s.start;
   const fade = clamp01((lt - (end - 0.6)) / 0.6);
   if (fade > 0) {
     c.fillStyle = `rgba(0,0,0,${fade})`;
-    c.fillRect(0, 0, 1920, 1080);
+    c.fillRect(0, 0, W, H);
   }
 }
 

@@ -51,7 +51,7 @@ export async function listQuizzes(): Promise<SavedQuiz[]> {
       return [];
     }
   };
-  return all.map((p) => ({ id: p.id, title: p.title, updated: p.updated, games: games(p) })).sort((a, b) => b.updated - a.updated);
+  return all.map((p) => ({ id: p.id, title: p.title, updated: p.updated, games: games(p), format: p.format === 'short' ? ('short' as const) : ('long' as const) })).sort((a, b) => b.updated - a.updated);
 }
 
 export async function deleteQuiz(id: string): Promise<void> {

@@ -13,7 +13,7 @@
  * frame on a yellow label and confetti bursts.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, clamp01, coverImage, easeInOut, easeOutBack, easeOutCubic, fitText, font, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
+import { bump, chunkyBox, clamp01, coverImage, easeInOut, easeOutBack, easeOutCubic, fitText, font, H, INK, isTall, mix, prog, rand, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import type { Img, MakeCanvas } from '../mascot';
 import { blankWith, capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberCoin, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
@@ -73,14 +73,16 @@ const SAMPLES: Record<Round, () => GameCard[]> = {
 };
 
 const cluesOf = (c: GameCard) => c.items.map((i) => i.text.trim()).filter(Boolean);
+/** The clue cards: each a line to read, a picture, or both. */
+const clueItems = (c: GameCard) => c.items.filter((i) => i.text.trim() || i.picture).slice(0, 3);
 
 export const animalSpec: GameSpec = {
   fields: [
     { key: 'answer', kind: 'text', label: 'Animal name', placeholder: 'Zebra' },
     { key: 'picture', kind: 'picture', label: 'Animal picture (a cut-out PNG shows as a shadow first)' },
-    { key: 'items', kind: 'items', label: 'Clues', min: 1, max: 3, pictures: false, pick: false, placeholder: 'A clue, like "I have stripes."' },
+    { key: 'items', kind: 'items', label: 'Clues (a line, a picture, or both)', min: 1, max: 3, pictures: true, pick: false, placeholder: 'A clue, like "I have stripes."' },
   ],
-  problem: (c) => (!c.answer.trim() ? "Type the animal's name." : !cluesOf(c).length && !c.picture ? 'Add a clue or a picture.' : ''),
+  problem: (c) => (!c.answer.trim() ? "Type the animal's name." : !clueItems(c).length && !c.picture ? 'Add a clue or a picture.' : ''),
   blank: blankWith(2),
   sample: (r) => SAMPLES[r](),
   time: { easy: 6, medium: 7, hard: 8 },
@@ -148,8 +150,12 @@ function containRect(img: { width: number; height: number }, x: number, y: numbe
 
 // ------------------------------------------------------------- drawing
 
-const FRAME = { x: 290, y: 230, w: 700, h: 540 };
-const CLUES = { x: 1080, y: 250, w: 640, h: 132, gap: 34 };
+const WIDE_FRAME = { x: 290, y: 230, w: 700, h: 540 };
+const WIDE_CLUES = { x: 1080, y: 250, w: 640, h: 132, gap: 34 };
+/** In a Short the picture is on top and the clues under it. */
+const TALL_FRAME = { x: 150, y: 240, w: 780, h: 560 };
+const TALL_CLUES = { x: 70, y: 900, w: 940, h: 116, gap: 22 };
+const frame = () => (isTall() ? TALL_FRAME : WIDE_FRAME);
 
 function savanna(c: Ctx, t: number, round: Round) {
   const top = round === 'easy' ? '#e9873a' : round === 'medium' ? '#d4602e' : '#b8452f';
@@ -187,7 +193,7 @@ function paw(c: Ctx, x: number, y: number, s: number, rot: number) {
 /** The wooden sign with the game's name. */
 function sign(c: Ctx, text: string, k: number) {
   if (k <= 0) return;
-  const w = 900;
+  const w = Math.min(900, W - 300);
   const h = 120;
   const x = W / 2 - w / 2;
   const y = 40;
@@ -239,7 +245,7 @@ function questionMark(c: Ctx, x: number, y: number, size: number, t: number, alp
 function mystery(f: Frame, d: GameQuestion, img: Img | undefined) {
   const { c, lt, a } = f;
   const tm = d.times;
-  const F = FRAME;
+  const F = frame();
   const k = prog(lt, tm.picture - 0.1, 0.5);
   if (k <= 0) return;
   const reveal = lt - tm.reveal;
@@ -312,14 +318,16 @@ function mystery(f: Frame, d: GameQuestion, img: Img | undefined) {
 }
 
 function clueCards(f: Frame, d: GameQuestion) {
-  const { c, lt } = f;
+  const { c, lt, a } = f;
   const tm = d.times;
-  const clues = cluesOf(d.card);
+  const clues = clueItems(d.card);
+  const CLUES = isTall() ? TALL_CLUES : WIDE_CLUES;
   const reveal = lt - tm.reveal;
   const dim = prog(reveal, 0, 0.4);
   const total = clues.length * CLUES.h + (clues.length - 1) * CLUES.gap;
-  const top = clues.length < 3 ? CLUES.y + (3 * CLUES.h + 2 * CLUES.gap - total) / 2 - 40 : CLUES.y;
-  clues.forEach((text, i) => {
+  const top = clues.length < 3 && !isTall() ? CLUES.y + (3 * CLUES.h + 2 * CLUES.gap - total) / 2 - 40 : CLUES.y;
+  clues.forEach((clue, i) => {
+    const text = clue.text.trim();
     const k = prog(lt, tm.options[Math.min(i, tm.options.length - 1)], 0.45);
     if (k <= 0) return;
     const x = CLUES.x;
@@ -343,14 +351,35 @@ function clueCards(f: Frame, d: GameQuestion) {
     c.fillStyle = 'rgba(255,255,255,0.3)';
     paw(c, bx + 18, by + 14, 16, 0.3);
     textBlock(c, [String(i + 1)], 50, bx - 4, by + 2, '#ffffff', INK, 900);
-    const ft = fitText(c, text, CLUES.w - 170, 2, 46, 26, 800);
+    // A picture clue sits after the number; its line (if any) after it.
+    const pic = clue.picture ? a.images.get(clue.picture) : undefined;
+    let tx = x + 140;
+    if (pic) {
+      const ph = CLUES.h - 24;
+      const pw = text ? ph * 1.3 : CLUES.w - 160;
+      c.save();
+      rr(c, tx, y + 12, pw, ph, 18);
+      c.clip();
+      if (text) coverImage(c, pic, tx, y + 12, pw, ph);
+      else {
+        const box = containRect(pic, tx, y + 12, pw, ph);
+        c.drawImage(pic, box.x, box.y, box.w, box.h);
+      }
+      c.restore();
+      tx += pw + 20;
+    }
+    if (!text) {
+      c.restore();
+      return;
+    }
+    const ft = fitText(c, text, x + CLUES.w - 30 - tx, 2, 46, 26, 800);
     c.textAlign = 'left';
     const lh = ft.size * 1.12;
     ft.lines.forEach((l, j) => {
       c.font = font(ft.size, 800);
       c.fillStyle = INK;
       c.textBaseline = 'middle';
-      c.fillText(l, x + 140, by + (j - (ft.lines.length - 1) / 2) * lh + 2);
+      c.fillText(l, tx, by + (j - (ft.lines.length - 1) / 2) * lh + 2);
     });
     c.textAlign = 'center';
     c.restore();
@@ -366,12 +395,13 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   numberCoin(c, d.n, prog(lt, tm.card, 0.4));
   sign(c, WORDS[p.voice.lang].title, prog(lt, tm.card, 0.6));
   c.save();
-  c.translate(0, -ex * 60);
+  c.translate(0, -ex * (isTall() ? 300 : 60));
   mystery(f, d, img);
   clueCards(f, d);
-  confetti(c, FRAME.x + FRAME.w / 2, FRAME.y + FRAME.h / 2, lt - tm.reveal, d.n * 173);
+  const F = frame();
+  confetti(c, F.x + F.w / 2, F.y + F.h / 2, lt - tm.reveal, d.n * 173);
   c.restore();
-  capsuleTimer(f, tm, { x: 560, y: 962, w: 800, fill: '#ffb347', track: 'rgba(60,25,5,0.55)' });
+  capsuleTimer(f, tm, { x: 560, y: 962, w: 800, fill: '#ffb347', track: 'rgba(60,25,5,0.55)', tall: { x: 200, y: 1300, w: 760 } });
   gameHosts(f, d, { zubo: { x: -60, y: 720, size: 330 }, bubble: { x: 1180, bottom: 905, w: 460, tx: 1720, ty: 850 } });
   explanationBox(f, d, { fill: '#fff4dc' });
 }
@@ -392,7 +422,7 @@ export const animal = gameTemplate({
     },
     answer: (card, lang) => (lang === 'hi' ? `यह ${card.answer.trim()} है!` : `It's ${article(card.answer)} ${card.answer.trim().toLowerCase()}!`),
     guess: (card, lang, n) => sillyGuess(card.answer, lang, n),
-    parts: (card) => Math.max(1, cluesOf(card).length),
+    parts: (card) => Math.max(1, clueItems(card).length),
     extra: () => null,
   },
   drawQuestion,

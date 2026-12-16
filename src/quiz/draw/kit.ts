@@ -24,8 +24,20 @@ export interface Assets {
 /** A loaded file of your own: a picture, or a video (set to the right frame before drawing). */
 export type MediaEl = { kind: 'image'; img: Img } | { kind: 'video'; video: HTMLVideoElement };
 
-export const W = 1920;
-export const H = 1080;
+/**
+ * The page being drawn: 1920 × 1080 for a long video, 1080 × 1920 for a
+ * Short. These change with `setPage` (every frame sets them from its video),
+ * and every file that imports them sees the new values.
+ */
+export let W = 1920;
+export let H = 1080;
+/** Draws on the tall page of a Short (true) or the wide page (false). */
+export function setPage(tall: boolean) {
+  W = tall ? 1080 : 1920;
+  H = tall ? 1920 : 1080;
+}
+/** True while a Short (the tall page) is being drawn. */
+export const isTall = () => H > W;
 
 
 export type Ctx = CanvasRenderingContext2D;

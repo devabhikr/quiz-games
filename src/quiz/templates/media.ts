@@ -8,7 +8,7 @@
 import { mediaLength, newMedia, type MediaBlock } from '../model';
 import { drawHosts } from '../draw/hosts';
 import { drawMedia } from '../draw/media';
-import { H, W } from '../draw/kit';
+import { H, isTall, W } from '../draw/kit';
 import { element } from '../look/active';
 import type { Frame, Template } from './types';
 
@@ -23,8 +23,8 @@ function draw(f: Frame) {
   });
   if (b.hosts)
     drawHosts(f, {
-      zubo: { x: 30, y: 760, size: 300 },
-      dinko: { x: 1640, y: 790, size: 250, flip: true },
+      zubo: isTall() ? { x: 0, y: 1560, size: 300 } : { x: 30, y: 760, size: 300 },
+      dinko: isTall() ? { x: 810, y: 1610, size: 250, flip: true } : { x: 1640, y: 790, size: 250, flip: true },
     });
 }
 

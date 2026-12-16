@@ -159,4 +159,6 @@ export interface GameSpec {
   columns: PasteColumn[];
   pastePlaceholder: string;
   pasteHelp: string;
+  /** Brings an older or pasted card up to date (e.g. emojis typed in one line into a list). */
+  tidy?: (c: GameCard) => GameCard;
 }

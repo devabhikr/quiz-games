@@ -9,9 +9,9 @@
  * row and number it was.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { chunkyBox, clamp01, coverImage, easeOutBack, easeOutCubic, fitText, H, INK, prog, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
+import { chunkyBox, clamp01, coverImage, easeOutBack, easeOutCubic, fitText, H, INK, isTall, prog, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import type { Img } from '../mascot';
-import { blankWith, capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, topTitle, type GameQuestion } from './roundKit';
+import { blankWith, capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, TALL, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
 const GRIDS: Record<Round, [number, number]> = { easy: [4, 3], medium: [6, 4], hard: [8, 5] };
@@ -72,7 +72,9 @@ export function oddSpot(c: GameCard, round: Round): { cols: number; rows: number
 
 // ------------------------------------------------------------- drawing
 
-const BOARD = { x: 290, y: 200, w: 1340, h: 650 };
+const WIDE_BOARD = { x: 290, y: 200, w: 1340, h: 650 };
+/** In a Short the board keeps its rows and columns (the hosts say "row 2, number 3"), only narrower. */
+const TALL_BOARD = { x: 40, y: 440, w: 1000, h: 820 };
 
 function detective(c: Ctx, t: number, round: Round) {
   const [a, b] = round === 'easy' ? ['#5b3fd1', '#2a1a78'] : round === 'medium' ? ['#7a2fb8', '#3a1060'] : ['#c03a7a', '#55103a'];
@@ -142,7 +144,9 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const ex = tm.explain !== null && d.explanation ? easeOutCubic(prog(lt, tm.explain - 0.2, 0.45)) : 0;
   themedBackground(c, f.p, f.a, f.t, () => detective(c, f.t, d.round));
   numberStar(c, d.n, prog(lt, tm.card, 0.4), 92, 82, '#ff6b8b');
-  topTitle(c, d.card.prompt.trim() || WORDS[lang].ask, 112, prog(lt, tm.card, 0.45), { maxW: 1480, size: 70 });
+  const tall = isTall();
+  const BOARD = tall ? TALL_BOARD : WIDE_BOARD;
+  topTitle(c, d.card.prompt.trim() || WORDS[lang].ask, tall ? TALL.title : 112, prog(lt, tm.card, 0.45), { maxW: 1480, size: 70, lines: tall ? 3 : 2 });
 
   const { cols, rows, at, dinko } = oddSpot(d.card, d.round);
   const items = d.card.items;
@@ -150,8 +154,8 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const texts = [0, 1].map((i) => items[i]?.text.trim() ?? '');
 
   c.save();
-  c.translate(0, -ex * 110);
-  const pad = 34;
+  c.translate(0, -ex * (tall ? 260 : 110));
+  const pad = tall ? 26 : 34;
   const cell = Math.min((BOARD.w - pad * 2) / cols, (BOARD.h - pad * 2) / rows);
   // The board hugs the grid.
   const bw = cell * cols + pad * 2;
@@ -206,7 +210,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   // The magnifying glass drifts over the board while you look.
   const lk = prog(lt, tm.think - 0.3, 0.4) * (1 - prog(lt, tm.reveal - 0.3, 0.3));
   const u = lt * 0.55;
-  lens(c, W / 2 + Math.sin(u) * 520, BOARD.y + BOARD.h / 2 + Math.sin(u * 1.7) * 200, lk);
+  lens(c, W / 2 + Math.sin(u) * BOARD.w * 0.39, BOARD.y + BOARD.h / 2 + Math.sin(u * 1.7) * BOARD.h * 0.3, lk);
   const ox = gx + (at % cols) * cell + cell / 2;
   const oy = gy + Math.floor(at / cols) * cell + cell / 2;
   confetti(c, ox, oy, reveal, d.n * 41);

@@ -122,10 +122,13 @@ interface CardProps {
 
 type Where = 'picture' | 'picture2' | number;
 
-const GameCardView = memo(function GameCardView({ card: c, spec, label, problem, roundTime, explain, first, last, set, onFocus, onMove, onCopy, onDelete }: CardProps) {
+const GameCardView = memo(function GameCardView({ card, spec, label, problem, roundTime, explain, first, last, set, onFocus, onMove, onCopy, onDelete }: CardProps) {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState<Where | null>(null);
-  const upd = (f: (c: GameCard) => GameCard) => set(c.id, f);
+  // An older card is shown (and changed) the way the game keeps cards now.
+  const tidy = spec.tidy ?? ((x: GameCard) => x);
+  const c = tidy(card);
+  const upd = (f: (c: GameCard) => GameCard) => set(c.id, (x) => f(tidy(x)));
   const putPicture = async (file: File | null, where: Where) => {
     if (!file) return;
     setBusy(true);

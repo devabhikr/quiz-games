@@ -5,7 +5,7 @@
  */
 import { memo } from 'react';
 import { Fold, useFolds } from './Fold';
-import { isGame, isRound, newCard, rememberSting, STING_STYLES, type StingBlock, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type MediaBlock, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
+import { isGame, isRound, newCard, pageOf, rememberSting, STING_STYLES, type StingBlock, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type MediaBlock, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
 import { templateOf } from '../templates';
 import { GameCards } from './GameCards';
 import { QuestionCards } from './QuestionCards';
@@ -95,7 +95,7 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, sp
         )}
       </Fold>
 
-      <OverlaysFold block={block} span={span} change={(f) => setBlock(block.id, f)} missing={missing} fold={folds.fold('overlays')} />
+      <OverlaysFold block={block} span={span} change={(f) => setBlock(block.id, f)} missing={missing} fold={folds.fold('overlays')} pageW={pageOf(p).w} />
     </div>
   );
 });

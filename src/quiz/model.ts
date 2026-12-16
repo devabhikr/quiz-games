@@ -294,8 +294,15 @@ export interface QuizProject {
   look: Look;
   /** Your own sounds on the voice row. */
   audio: AudioItem[];
+  /** A long (wide, 16:9) video, or a Short (tall, 9:16, a minute at most) with its own tall layouts. */
+  format?: VideoFormat;
   updated: number;
 }
+
+export type VideoFormat = 'long' | 'short';
+export const isShort = (p: Pick<QuizProject, 'format'>) => p.format === 'short';
+/** The page a video is drawn on: 1920 × 1080 for a long video, 1080 × 1920 for a Short. */
+export const pageOf = (p: Pick<QuizProject, 'format'>) => (isShort(p) ? { w: 1080, h: 1920 } : { w: 1920, h: 1080 });
 
 export const MUSIC = [
   { src: '', name: 'No music' },
@@ -380,10 +387,10 @@ export function mediaLength(b: MediaBlock): number {
 }
 
 /** A new overlay in the top right corner, for the whole block. */
-export function newOverlay(src: string, kind: Overlay['kind'], name: string, length = 0, ratio = 16 / 9): Overlay {
-  const w = 560;
+export function newOverlay(src: string, kind: Overlay['kind'], name: string, length = 0, ratio = 16 / 9, pageW = 1920): Overlay {
+  const w = pageW < 1920 ? 460 : 560;
   const h = Math.round(w / (ratio > 0 ? ratio : 16 / 9));
-  return { id: uid(), src, kind, name, x: 1920 - w - 60, y: 60, w, h, start: 0, end: 0, enter: 'pop', length, volume: 1, mute: false };
+  return { id: uid(), src, kind, name, x: pageW - w - (pageW < 1920 ? 40 : 60), y: pageW < 1920 ? 140 : 60, w, h, start: 0, end: 0, enter: 'pop', length, volume: 1, mute: false };
 }
 
 /** A new sound of your own, starting `at` seconds into block `block`. */
@@ -505,6 +512,7 @@ export function fixProject(p: Partial<QuizProject> & OldProject & { id: string }
     },
     look: p.look && typeof p.look === 'object' ? p.look : {},
     audio: (Array.isArray(p.audio) ? p.audio : []).filter((a) => a && typeof a.src === 'string').map((a) => ({ ...newAudio(a.src, '', 0, ''), ...a })),
+    ...(p.format === 'short' ? { format: 'short' as const } : {}),
     updated: p.updated ?? Date.now(),
   };
 }

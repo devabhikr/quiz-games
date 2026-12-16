@@ -11,7 +11,7 @@ import { cleanStyle, mergeLooks, SOUND_SLOTS } from './look/types';
 import { hitAt, setActive, element, type Hit } from './look/active';
 import { fixProject, newProject, newSting, rememberSting, type QuizProject } from './model';
 import { drawFrame } from './render';
-import { shortsProject, shortRounds, SHORT_MAX, SHORT_QUALITIES, drawShortFrame } from './shorts';
+import { shortsProject, shortRounds, SHORT_MAX, SHORT_QUALITIES } from './shorts';
 import { startProject } from './starters';
 import { GK_LAYOUTS, optionBoxes } from './templates/gk4';
 import { buildTimeline, soundFor } from './timeline';
@@ -202,7 +202,7 @@ describe('Shorts', () => {
     const short = shortsProject(p, shortRounds(p)[0].id, 2);
     const tl = buildTimeline(short);
     const { c, calls } = fakeCtx();
-    drawShortFrame(c, 1080, 1920, short, tl, assets, 3, { wide: fakeCanvas(960, 540), slides: [fakeCanvas(960, 540), fakeCanvas(960, 540)] } as never, 'Quiz time!');
+    drawFrame(c, { ...short, format: 'short' }, tl, assets, 3, 0.5, () => [fakeCanvas(540, 960), fakeCanvas(540, 960)]);
     expect(calls.n).toBeGreaterThan(3);
   });
 });

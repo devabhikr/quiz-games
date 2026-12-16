@@ -9,7 +9,7 @@
  * without a picture shows its name on a colour.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { chunkyBox, easeInOut, easeOutBack, fitText, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
+import { chunkyBox, easeInOut, easeOutBack, fitText, H, INK, isTall, mix, prog, rand, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import { capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberCoin, photoCard, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
@@ -91,24 +91,26 @@ function aqua(c: Ctx, t: number, round: Round) {
 function band(c: Ctx, text: string, t: number, k: number, round: Round) {
   const col = round === 'easy' ? '#1fb6e8' : round === 'medium' ? '#ff4fa0' : '#7a5cff';
   const drop = (1 - easeOutBack(k)) * -220;
+  // A Short's band is deeper, so a long title can take two lines.
+  const deep = isTall() ? 90 : 0;
   c.save();
   c.translate(0, drop);
   c.beginPath();
   c.moveTo(0, 0);
   c.lineTo(W, 0);
-  for (let x = W; x >= 0; x -= 20) c.lineTo(x, 175 + Math.sin(x / 140 + t * 1.6) * 16 + Math.sin(x / 61 + t) * 6);
+  for (let x = W; x >= 0; x -= 20) c.lineTo(x, 175 + deep + Math.sin(x / 140 + t * 1.6) * 16 + Math.sin(x / 61 + t) * 6);
   c.closePath();
   c.fillStyle = mix(col, '#000000', 0.12);
   c.fill();
   c.beginPath();
   c.moveTo(0, 0);
   c.lineTo(W, 0);
-  for (let x = W; x >= 0; x -= 20) c.lineTo(x, 160 + Math.sin(x / 140 + t * 1.6) * 16 + Math.sin(x / 61 + t) * 6);
+  for (let x = W; x >= 0; x -= 20) c.lineTo(x, 160 + deep + Math.sin(x / 140 + t * 1.6) * 16 + Math.sin(x / 61 + t) * 6);
   c.closePath();
   c.fillStyle = col;
   c.fill();
-  const ft = fitText(c, text.toUpperCase(), 1400, 1, 82, 36, 900);
-  textBlock(c, ft.lines, ft.size, W / 2, 86, '#ffffff', INK, 900);
+  const ft = fitText(c, text.toUpperCase(), Math.min(1400, W - 220), isTall() ? 2 : 1, 82, 36, 900);
+  textBlock(c, ft.lines, ft.size, W / 2 + (isTall() ? 40 : 0), 86 + deep / 2, '#ffffff', INK, 900);
   c.restore();
 }
 
@@ -134,6 +136,18 @@ function letterTile(c: Ctx, ch: string, x: number, y: number, s: number, rot: nu
 
 /** Where the answer cards go for n answers. */
 export function answerSlots(n: number) {
+  if (isTall()) {
+    // A Short: one big card, two stacked, or two columns for 3 or 4.
+    if (n <= 1) return [{ x: 110, y: 520, w: 860, h: 600 }];
+    if (n === 2) return [0, 1].map((i) => ({ x: 160, y: 470 + i * 410, w: 760, h: 360 }));
+    const w = 460;
+    const h = 330;
+    return Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / 2);
+      const alone = n === 3 && i === 2;
+      return { x: alone ? W / 2 - w / 2 : 60 + (i % 2) * (w + 40), y: 500 + row * (h + 70), w, h };
+    });
+  }
   const sizes: [number, number][] = [[780, 500], [640, 430], [500, 360], [400, 300]];
   const [w, h] = sizes[Math.max(0, Math.min(3, n - 1))];
   const gap = 60;
@@ -155,21 +169,23 @@ function drawQuestion(f: Frame, d: GameQuestion) {
 
   const ex = tm.explain !== null && d.explanation ? easeInOut(prog(lt, tm.explain - 0.2, 0.45)) : 0;
   c.save();
-  c.translate(0, -ex * 90);
+  const tall = isTall();
+  c.translate(0, -ex * (tall ? 280 : 90));
   // The letter: big in the middle, wobbling; flies to the corner at the reveal.
   const k = prog(lt, tm.picture - 0.1, 0.55);
   if (k > 0) {
     const pausing = lt >= tm.timerEnd && lt < tm.reveal;
     const beat = pausing ? 1 + Math.max(0, Math.sin((lt - tm.timerEnd) * 12)) * 0.05 : 1 + Math.sin(lt * 3) * 0.02;
-    const x = W / 2 + (190 - W / 2) * fly;
-    const y = 520 + (300 - 520) * fly;
+    const [x1, y1, x2, y2] = tall ? [W / 2, 700, 170, 330] : [W / 2, 520, 190, 300];
+    const x = x1 + (x2 - x1) * fly;
+    const y = y1 + (y2 - y1) * fly;
     const s = easeOutBack(k) * beat * (1 - fly * 0.6);
     letterTile(c, letterOf(d.card), x, y, s, -0.06 + Math.sin(lt * 1.3) * 0.03 + fly * -0.1, tileCol);
   }
   // The answers.
   const ans = answersOf(d.card);
   const slots = answerSlots(ans.length);
-  const off = ans.length === 1 ? 60 : ans.length === 2 ? 40 : 0;
+  const off = tall ? 0 : ans.length === 1 ? 60 : ans.length === 2 ? 40 : 0;
   ans.forEach((it, i) => {
     const s = slots[i];
     const pk = prog(reveal, 0.25 + i * 0.25, 0.5);
@@ -189,7 +205,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
     }
     if (img) labelPill(c, it.text || '?', x + s.w / 2, s.y + s.h + 8, prog(reveal, 0.45 + i * 0.25, 0.4), { fill: INK, ink: '#ffffff', size: ans.length > 2 ? 38 : 50, maxW: s.w });
   });
-  confetti(c, W / 2, 500, reveal - 0.3, d.n * 83);
+  confetti(c, W / 2, tall ? 800 : 500, reveal - 0.3, d.n * 83);
   c.restore();
 
   capsuleTimer(f, tm, { x: 560, y: 965, w: 800, fill: '#3ddc84', track: 'rgba(255,255,255,0.85)' });

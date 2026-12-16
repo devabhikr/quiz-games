@@ -11,9 +11,9 @@
  * A card without a picture shows its name in big letters on a colour.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, clamp01, coverImage, cross, easeInOut, easeOutBack, fitText, H, INK, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
+import { bump, chunkyBox, clamp01, coverImage, cross, easeInOut, easeOutBack, fitText, H, INK, isTall, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
 import type { Img } from '../mascot';
-import { blankWith, capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberStar, topTitle, type GameQuestion } from './roundKit';
+import { blankWith, capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberStar, TALL, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
 const LETTERS = ['A', 'B'];
@@ -65,6 +65,18 @@ const nameOf = (c: GameCard, i: number) => c.items[i]?.text.trim() || LETTERS[i]
 
 const CARD = { w: 640, h: 470, y: 245 };
 const XS = [250, 1030];
+
+/**
+ * Where the two cards go: side by side on the wide page, one above the other
+ * in a Short. Gives each card's centre, the card size, where the VS badge goes,
+ * and where the right and the wrong card end up after the reveal.
+ */
+function geometry() {
+  if (isTall())
+    return { w: 760, h: 400, at: [[540, 620], [540, 1080]], vs: [540, 850], right: [540, 760, 1.12], wrong: [860, 1180, 0.45], title: TALL.title };
+  const cy = CARD.y + CARD.h / 2;
+  return { w: CARD.w, h: CARD.h, at: [[XS[0] + CARD.w / 2, cy], [XS[1] + CARD.w / 2, cy]], vs: [W / 2, cy], right: [780, cy, 1.12], wrong: [1520, cy + 60, 0.55], title: 112 };
+}
 const SOLID = ['#ff8a3d', '#9b5de5'];
 
 function rings(c: Ctx, t: number, round: Round) {
@@ -137,7 +149,8 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const swap = easeInOut(prog(reveal, 0.9, 0.7));
   themedBackground(c, f.p, f.a, f.t, () => rings(c, f.t, d.round));
   numberStar(c, d.n, prog(lt, tm.card, 0.4), 92, 82, '#ffd23f');
-  topTitle(c, d.card.prompt, 112, prog(lt, tm.card, 0.45), { maxW: 1500, size: 66 });
+  const G = geometry();
+  topTitle(c, d.card.prompt, G.title, prog(lt, tm.card, 0.45), { maxW: 1500, size: 66, lines: isTall() ? 3 : 2 });
 
   const pick = Math.min(1, Math.max(0, d.card.pick));
   const dinko = d.guess ? 1 - pick : -1;
@@ -149,15 +162,13 @@ function drawQuestion(f: Frame, d: GameQuestion) {
     const item = d.card.items[i];
     const img = item?.picture ? a.images.get(item.picture) : undefined;
     // Where the card is now: side by side, then the right one grows into the middle.
-    const baseCx = XS[i] + CARD.w / 2;
-    const cy0 = CARD.y + CARD.h / 2;
-    const endCx = right ? 780 : 1520;
-    const endS = right ? 1.12 : 0.55;
+    const [baseCx, cy0] = G.at[i];
+    const [endCx, endCy, endS] = right ? G.right : G.wrong;
     const cx = baseCx + (endCx - baseCx) * swap;
-    const cy = cy0 + (right ? 0 : 60) * swap;
+    const cy = cy0 + (endCy - cy0) * swap;
     const s = 1 + (endS - 1) * swap;
-    const w = CARD.w * s;
-    const h = CARD.h * s;
+    const w = G.w * s;
+    const h = G.h * s;
     const shouting = i === dinko && tm.guess !== null && lt > tm.guess && lt < tm.think + 0.5;
     const beat = pausing ? 1 + Math.max(0, Math.sin((lt - tm.timerEnd) * 12 - i * 1.6)) * 0.03 : 1;
     const pop = right ? 1 + bump(prog(reveal, 0, 0.5)) * 0.06 : 1;
@@ -180,19 +191,20 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const vk = prog(lt, tm.options[tm.options.length - 1] + 0.15, 0.4) * (1 - prog(reveal, 0, 0.3));
   if (vk > 0) {
     const s = easeOutBack(vk) * (1 + Math.sin(lt * 5) * 0.05);
-    withScale(c, W / 2, CARD.y + CARD.h / 2, s, () => {
+    const [vx, vy] = G.vs;
+    withScale(c, vx, vy, s, () => {
       c.beginPath();
-      c.arc(W / 2, CARD.y + CARD.h / 2, 72, 0, Math.PI * 2);
+      c.arc(vx, vy, 72, 0, Math.PI * 2);
       c.fillStyle = INK;
       c.fill();
       c.beginPath();
-      c.arc(W / 2, CARD.y + CARD.h / 2, 62, 0, Math.PI * 2);
+      c.arc(vx, vy, 62, 0, Math.PI * 2);
       c.fillStyle = '#ffd23f';
       c.fill();
-      textBlock(c, ['VS'], 62, W / 2, CARD.y + CARD.h / 2 + 3, INK, undefined, 900);
+      textBlock(c, ['VS'], 62, vx, vy + 3, INK, undefined, 900);
     });
   }
-  confetti(c, 780, CARD.y + CARD.h / 2, reveal - 0.9, d.n * 59);
+  confetti(c, G.right[0], G.right[1], reveal - 0.9, d.n * 59);
 
   capsuleTimer(f, tm, { x: 560, y: 815, w: 800, fill: '#5ee06e', track: 'rgba(255,255,255,0.6)' });
   gameHosts(f, d, { bubble: { x: 1090, bottom: 1040, w: 520, tx: 1700, ty: 900 } });
