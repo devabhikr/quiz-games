@@ -12,6 +12,8 @@ export interface TalkSpan {
   end: number;
   /** Loudness of the made voice (none: guessed). */
   env?: number[];
+  /** The words, for a line with no made voice yet (the preview reads it with the device's own voice). */
+  text?: string;
 }
 
 /** How loud a host's voice is at time t (0..1). Without `who`, any host. */

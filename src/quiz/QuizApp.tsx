@@ -19,6 +19,7 @@ import { exporting, keepPlaying, pauseAll, seekExact, showStill, whileExporting 
 import type { Img } from './mascot';
 import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
+import { canStandIn, dueLines, hush, sayLine } from './standIn';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
 import { gamesIn, savedLabel, SHORT_QUESTIONS, shortFrom, startProject, startShort, type SavedQuiz } from './starters';
 import { GamePicker } from './editor/GamePicker';
@@ -264,6 +265,8 @@ export interface VoiceMaker {
   total: number;
   /** Missing lines that are questions or answers in a round. */
   missingInRounds: number;
+  /** Missing lines for each host. */
+  missingBy: Record<Speaker, number>;
   start: () => void;
   stop: () => void;
 }
@@ -274,9 +277,14 @@ function useVoiceMaker(p: QuizProject | null, tl: QuizTimeline | null, update: U
   const live = useRef(p);
   live.current = p;
   const counts = useMemo(() => {
-    if (!p || !tl) return { missing: 0, total: 0, missingInRounds: 0 };
+    if (!p || !tl) return { missing: 0, total: 0, missingInRounds: 0, missingBy: { zubo: 0, dinko: 0 } };
     const miss = missingLines(p, tl.lines);
-    return { missing: miss.length, total: tl.lines.length, missingInRounds: miss.filter((l) => { const b = p.blocks[l.block]; return !!b && isRound(b); }).length };
+    return {
+      missing: miss.length,
+      total: tl.lines.length,
+      missingInRounds: miss.filter((l) => { const b = p.blocks[l.block]; return !!b && isRound(b); }).length,
+      missingBy: { zubo: miss.filter((l) => l.who === 'zubo').length, dinko: miss.filter((l) => l.who === 'dinko').length },
+    };
   }, [p, tl]);
   const start = useCallback(async () => {
     const cur = live.current;
@@ -714,6 +722,16 @@ function VoiceSection({ p, update, voices, fold }: { p: QuizProject; update: Upd
   );
 }
 
+/** What the preview's note says about lines that have no made voice yet. */
+export function voiceNote(v: Pick<VoiceMaker, 'missing' | 'missingBy'>): string {
+  const who = (['zubo', 'dinko'] as const)
+    .filter((x) => v.missingBy[x])
+    .map((x) => `${x === 'zubo' ? 'Zubo' : 'Dinko'} ${v.missingBy[x]}`)
+    .join(', ');
+  const n = v.missing === 1 ? '1 line has' : `${v.missing} lines have`;
+  return `${n} no made voice yet (${who}). Until you make them, Play reads them with your device's own voice, and the exported video has no voice there. Press Make voices to make them.`;
+}
+
 function MakeVoicesButton({ voices }: { voices: VoiceMaker }) {
   return (
     <div className="qz-row">
@@ -882,7 +900,19 @@ interface Drag {
 function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPick, onMovePart, selectedId, onPickOverlay, onMoveOverlay }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false);
+  /** Set when the browser kept the sound off on the last Play. */
+  const [muted, setMuted] = useState(false);
   const player = useRef(new QuizPlayer());
+  // Phones only allow sound after a tap: wake it on the first tap anywhere on the page.
+  useEffect(() => {
+    const wake = () => player.current.unlock();
+    window.addEventListener('pointerdown', wake, { once: true });
+    window.addEventListener('keydown', wake, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
   const scratch = useRef<[HTMLCanvasElement, HTMLCanvasElement] | null>(null);
   const live = useRef({ p, tl, assets, outline, selectedId });
   live.current = { p, tl, assets, outline, selectedId };
@@ -1032,6 +1062,7 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
   const stop = useCallback(() => {
     run.current++;
     player.current.stop();
+    hush();
     pauseAll(live.current.assets.media);
     setPlaying(false);
   }, []);
@@ -1045,15 +1076,21 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
     const id = ++run.current;
     const from = time >= tl.duration - 0.05 ? 0 : time;
     setPlaying(true);
-    const { ctx, startedAt } = await player.current.play(tl.sounds, from, tl.duration);
+    const { now, heard } = await player.current.play(tl.sounds, from, tl.duration);
+    setMuted(!heard);
+    // Lines with no made voice yet are read by the device's own voice (preview only).
+    const lang = live.current.p.voice?.lang === 'hi' ? 'hi' : 'en';
+    let said = from - 0.02;
     const step = () => {
       if (id !== run.current) return;
-      const t = Math.max(from, from + (ctx.currentTime - startedAt));
+      const t = from + now();
       if (t >= live.current.tl.duration) {
         setTime(live.current.tl.duration);
         stop();
         return;
       }
+      if (canStandIn()) for (const line of dueLines(live.current.tl.talk, said, t)) sayLine(line, lang);
+      said = t;
       paint(t);
       setTime(t);
       requestAnimationFrame(step);
@@ -1099,15 +1136,14 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
         />
         <span className="qz-muted">{label}</span>
       </div>
+      {muted && playing && (
+        <div className="ed-voice-note" data-testid="sound-off">
+          <span>The browser kept the sound off. Check the phone isn&apos;t on silent, then press Pause and Play again.</span>
+        </div>
+      )}
       {(voices.missing > 0 || voices.busy) && (
         <div className="ed-voice-note" data-testid="voice-note">
-          <span>
-            {voices.busy
-              ? 'Making the voices… Each line is heard as soon as it is made.'
-              : voices.missingInRounds
-                ? `${voices.missingInRounds} question and answer lines have no voice yet, so Zubo only moves his mouth there. Make the voices to hear him ask.`
-                : `${voices.missing} lines have no voice yet, so the hosts only move their mouths there.`}
-          </span>
+          <span>{voices.busy ? 'Making the voices… Each line is heard as soon as it is made.' : voiceNote(voices)}</span>
           <MakeVoicesButton voices={voices} />
         </div>
       )}

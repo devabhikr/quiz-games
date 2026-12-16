@@ -1672,3 +1672,51 @@ select {
 .sp-fx-tune .btn {
   justify-self: start;
 }
+
+/* -------------------------------------------- Shorts on a tall screen */
+/* A Short on any upright screen (a phone, also in desktop view, or a tablet):
+   one column, so nothing needs room side by side. The tall preview comes
+   first, sized to the screen, then the timeline, then the block editor. */
+@media (orientation: portrait) {
+  .qz.ed.short {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    max-width: 100%;
+  }
+  .qz.ed.short > .ed-main {
+    display: contents;
+  }
+  .qz.ed.short > .qz-top,
+  .qz.ed.short > .qz-note {
+    order: 0;
+  }
+  .qz.ed.short .ed-stage {
+    order: 1;
+    overflow: visible;
+    padding: 8px;
+    width: 100%;
+  }
+  .qz.ed.short > .tl {
+    order: 2;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .qz.ed.short .ed-side {
+    order: 3;
+    border-right: 0;
+    overflow: visible;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .qz.ed.short .ed-stage .qz-preview,
+  .qz.ed.short .ed-stage .qz-export {
+    max-width: 520px;
+  }
+  .qz.ed.short .qz-preview canvas {
+    max-width: min(100%, calc(62vh * 9 / 16), calc(62dvh * 9 / 16));
+  }
+}

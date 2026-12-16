@@ -99,19 +99,52 @@ export async function mixQuiz(clips: SoundClip[], duration: number): Promise<{ b
   return { buffer: await ctx.startRendering(), failed };
 }
 
+const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+
 /** Live preview sound: plays from `from` and gives a stop function. */
 export class QuizPlayer {
   private ctx: AudioContext | null = null;
   private nodes: AudioBufferSourceNode[] = [];
 
-  async play(clips: SoundClip[], from: number, end: number): Promise<{ ctx: AudioContext; startedAt: number }> {
+  /**
+   * Wakes the sound up inside a tap. Phones (Android Chrome, iPhone Safari)
+   * keep sound off until the page is tapped, and only wake it during the tap
+   * itself, so this runs on the first tap anywhere and on every Play.
+   */
+  unlock() {
+    try {
+      this.ctx ??= new AudioContext();
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+      // A tiny silent sound started inside the tap is what some phones need.
+      const b = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      const n = this.ctx.createBufferSource();
+      n.buffer = b;
+      n.connect(this.ctx.destination);
+      n.start();
+    } catch {
+      /* no sound on this browser */
+    }
+  }
+
+  /**
+   * Plays from `from`. `now()` gives the seconds played so far. When the
+   * browser keeps the sound off, `heard` is false and the picture still plays
+   * on its own clock (it never waits for sound that won't come).
+   */
+  async play(clips: SoundClip[], from: number, end: number): Promise<{ now: () => number; heard: boolean }> {
     this.stop();
-    this.ctx ??= new AudioContext();
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
-    const { map } = await buffers(clips);
-    const at = this.ctx.currentTime + 0.05;
-    this.nodes = schedule(this.ctx, clips, map, from, at, end);
-    return { ctx: this.ctx, startedAt: at };
+    this.unlock();
+    const ctx = this.ctx;
+    if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => undefined), wait(700)]);
+    const { map } = ctx ? await buffers(clips) : { map: new Map<string, AudioBuffer>() };
+    if (ctx && ctx.state === 'running') {
+      const at = ctx.currentTime + 0.05;
+      this.nodes = schedule(ctx, clips, map, from, at, end);
+      return { now: () => Math.max(0, ctx.currentTime - at), heard: true };
+    }
+    const t0 = clock() + 0.05;
+    return { now: () => Math.max(0, clock() - t0), heard: false };
   }
 
   stop() {
