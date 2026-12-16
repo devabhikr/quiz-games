@@ -81,7 +81,7 @@ describe('side panel sections', () => {
   it('Content: the questions are open, the settings folded', () => {
     const p = startProject('x', 'gk4', true);
     const i = p.blocks.findIndex((b) => b.template === 'gk4');
-    const html = renderToStaticMarkup(createElement(BlockPanel, { p, block: p.blocks[i], index: i, before: 0, missing: new Set<string>(), setBlock: noop, onMove: noop, onCopy: noop, onDelete: noop, onFocusCard: noop }));
+    const html = renderToStaticMarkup(createElement(BlockPanel, { p, update: noop, block: p.blocks[i], index: i, before: 0, missing: new Set<string>(), setBlock: noop, onMove: noop, onCopy: noop, onDelete: noop, onFocusCard: noop }));
     expect(sections(html)).toBe(3);
     expect(opened(html)).toBe(1);
     expect(html).toContain('<span class="fold-title">Questions</span>');
@@ -93,7 +93,7 @@ describe('side panel sections', () => {
     const p = startProject('x', 'gk4', true);
     const m = { ...newMedia(), src: 'media:gone', kind: 'video' as const, name: 'ad.mp4', length: 30 };
     const blocks = [...p.blocks, m];
-    const html = renderToStaticMarkup(createElement(BlockPanel, { p: { ...p, blocks }, block: m, index: blocks.length - 1, before: 0, missing: new Set(['media:gone']), setBlock: noop, onMove: noop, onCopy: noop, onDelete: noop, onFocusCard: noop }));
+    const html = renderToStaticMarkup(createElement(BlockPanel, { p: { ...p, blocks }, update: noop, block: m, index: blocks.length - 1, before: 0, missing: new Set(['media:gone']), setBlock: noop, onMove: noop, onCopy: noop, onDelete: noop, onFocusCard: noop }));
     // Its file is open where a round's questions would be.
     expect(sections(html)).toBe(3);
     expect(html).toContain('<span class="fold-title">Your video or picture</span><span class="fold-sum">ad.mp4</span>');

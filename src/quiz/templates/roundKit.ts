@@ -7,7 +7,7 @@
  * each looks different; only these small pieces are the same.
  */
 import { newGameCard, rowCells, truthWord, type GameBlock, type GameCard, type QuizLang, type Round } from '../model';
-import { bubble, drawHosts } from '../draw/hosts';
+import { bubble, drawHosts, hostShown } from '../draw/hosts';
 import {
   bump, chunkyBox, clamp01, coverImage, isDark, easeOutBack, easeOutCubic, fitText, font, H, INK, isTall, mix, prog, rand, rr, textBlock, W, withScale, type Ctx,
 } from '../draw/kit';
@@ -451,7 +451,7 @@ export function gameHosts(f: Frame, d: GameQuestion, spots: HostSpots = {}) {
     zubo: { ...z, thumbs: reveal > 0.05, jump },
     dinko: { ...dn, flip: true, x: dn.x + oops, y: dn.y + (1 - dinkoIn) * 320, jump: d.guess ? 0 : jump, thumbs: !d.guess && reveal > 0.05 },
   });
-  if (d.guess && tm.guess !== null) {
+  if (d.guess && tm.guess !== null && hostShown(f, 'dinko')) {
     const b = spots.bubble ?? { x: 1050, bottom: 1060, w: 580, tx: 1730, ty: 900 };
     const k = lt < tm.think + 0.4 ? easeOutBack(prog(lt, tm.guess - 0.1, 0.3)) : 1 - prog(lt, tm.think + 0.4, 0.25);
     bubble(c, d.guess, b.x, b.bottom, b.w, b.tx, b.ty, k, { size: 44, bottom: true, fill: '#e9fbe0' });

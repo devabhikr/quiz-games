@@ -1720,3 +1720,45 @@ select {
     max-width: min(100%, calc(62vh * 9 / 16), calc(62dvh * 9 / 16));
   }
 }
+
+/* Where the hosts show (Video settings › Hosts). */
+.hp {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+.hp-title {
+  font-size: 13px;
+}
+.hp-host {
+  display: grid;
+  gap: 6px;
+}
+.hp-name {
+  font-weight: 700;
+  font-size: 13px;
+}
+.hp-seg button {
+  font-size: 12px;
+  padding: 0 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.hp-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hp-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  font-size: 12px;
+  cursor: pointer;
+}
+.hp-block.on {
+  border-color: var(--accent);
+}

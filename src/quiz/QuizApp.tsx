@@ -10,7 +10,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
-import { blockPictures, isMediaRef, DEFAULT_SHOULDER, HOST_VOICES, isRound, isShort, MASCOT_PARTS, MUSIC, newProject, pageOf, SPEAKERS, type Block, type MascotPart, type Overlay, type QuizLang, type QuizProject, type Speaker, type TemplateId, type VideoFormat } from './model';
+import { blockPictures, hostsWithCopy, isMediaRef, DEFAULT_SHOULDER, HOST_VOICES, isRound, isShort, MASCOT_PARTS, MUSIC, newProject, pageOf, SPEAKERS, type Block, type MascotPart, type Overlay, type QuizLang, type QuizProject, type Speaker, type TemplateId, type VideoFormat } from './model';
 import { blockAt, buildTimeline, overlayWindow, sceneAt, videosAt, type QuizTimeline } from './timeline';
 import { drawFrame, type Assets } from './render';
 import type { MediaEl } from './draw/kit';
@@ -27,6 +27,7 @@ import { questionCount, templateOf } from './templates';
 import type { QuestionData } from './templates/gk4';
 import { Timeline } from './editor/Timeline';
 import { BlockPanel } from './editor/BlockPanel';
+import { HostWhere, hostWhereSum } from './editor/HostPlaces';
 import { StylePanel, type Scope } from './editor/StylePanel';
 import { Fold, useFolds } from './editor/Fold';
 import { AudioFold } from './editor/MediaPanels';
@@ -365,7 +366,7 @@ export function QuizApp() {
         const blocks = q.blocks.slice();
         blocks.splice(i + 1, 0, copy);
         setSelected(copy.id);
-        return { ...q, blocks };
+        return { ...q, blocks, hosts: hostsWithCopy(q.hosts, id, copy.id) };
       }),
     [update],
   );
@@ -603,7 +604,7 @@ export function QuizApp() {
           {tab === 'style' ? (
             <StylePanel p={p} block={block} role={role} setRole={setRole} scope={scope} setScope={setScope} setLook={setLook} copyToRounds={copyToRounds} />
           ) : block ? (
-            <BlockPanel p={p} block={block} index={index} before={before} span={tl.spans[index]} missing={media.missing} setBlock={setBlock} onMove={moveBlock} onCopy={copyBlock} onDelete={deleteBlock} onFocusCard={focusCard} />
+            <BlockPanel p={p} update={update} block={block} index={index} before={before} span={tl.spans[index]} missing={media.missing} setBlock={setBlock} onMove={moveBlock} onCopy={copyBlock} onDelete={deleteBlock} onFocusCard={focusCard} />
           ) : (
             <VideoPanel p={p} tl={tl} update={update} voices={voices} missing={media.missing} />
           )}
@@ -755,13 +756,14 @@ function HostsSection({ p, update, fold }: { p: QuizProject; update: Update; fol
   const shoulder = art.shoulder ?? DEFAULT_SHOULDER[who];
   const setArt = (f: (a: QuizProject['hosts'][Speaker]) => QuizProject['hosts'][Speaker]) => update((q) => ({ ...q, hosts: { ...q.hosts, [who]: f(q.hosts[who]) } }));
   return (
-    <Fold title="Hosts" {...fold}>
+    <Fold title="Hosts" summary={p.hosts.on ? hostWhereSum(p) : "Off"} {...fold}>
       <div className="bp-toggles">
         <button type="button" className={`toggle${p.hosts.on ? ' on' : ''}`} role="switch" aria-checked={p.hosts.on} onClick={() => update((q) => ({ ...q, hosts: { ...q.hosts, on: !q.hosts.on } }))}>
           <span className="toggle-knob" />
           Show Zubo and Dinko
         </button>
       </div>
+      {p.hosts.on && <HostWhere p={p} update={update} />}
       <div className="seg">
         {SPEAKERS.map((s) => (
           <button key={s.id} type="button" className={who === s.id ? 'on' : ''} onClick={() => setWho(s.id)}>

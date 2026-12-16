@@ -12,9 +12,12 @@ import { QuestionCards } from './QuestionCards';
 import { move } from './util';
 import { Num, Toggle } from './controls';
 import { MediaSettings, OverlaysFold } from './MediaPanels';
+import { HostHere } from './HostPlaces';
 
 interface Props {
   p: QuizProject;
+  /** Changes the whole video (for the hosts' ticks). */
+  update: (f: (p: QuizProject) => QuizProject) => void;
   block: Block;
   index: number;
   /** Questions in the rounds before this block. */
@@ -39,7 +42,7 @@ function settingsSum(b: Block): string {
   return bits.join(' · ');
 }
 
-export const BlockPanel = memo(function BlockPanel({ p, block, index, before, span, missing, setBlock, onMove, onCopy, onDelete, onFocusCard }: Props) {
+export const BlockPanel = memo(function BlockPanel({ p, update, block, index, before, span, missing, setBlock, onMove, onCopy, onDelete, onFocusCard }: Props) {
   const tpl = templateOf(block.template);
   const change = <B extends Block>(f: (b: B) => B) => setBlock(block.id, (b) => f(b as B));
   const folds = useFolds('block', 'content');
@@ -78,6 +81,7 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, sp
         <div className="bp-toggles">
           {block.template !== 'media' && <Toggle on={block.voice} label="Hosts read it aloud" onChange={(v) => change((b) => ({ ...b, voice: v }))} />}
           <Toggle on={block.music} label={block.template === 'media' ? 'Background music under it' : 'Music'} onChange={(v) => change((b) => ({ ...b, music: v }))} />
+          <HostHere p={p} block={block} index={index} update={update} />
         </div>
       </Fold>
 

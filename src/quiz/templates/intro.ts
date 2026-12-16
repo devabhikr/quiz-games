@@ -4,7 +4,7 @@
  * said, and a hand clicks Subscribe.
  */
 import { fillLine, newIntro, wordsFor, type IntroBlock, type Speaker } from '../model';
-import { bubble, drawHosts } from '../draw/hosts';
+import { bubble, drawHosts, hostShown } from '../draw/hosts';
 import { background, bump, chunkyBox, clamp01, easeInOut, easeOutBack, easeOutCubic, fitText, INK, isTall, prog, textBlock, W, withScale, type Ctx } from '../draw/kit';
 import type { Frame, Template } from './types';
 
@@ -156,7 +156,7 @@ function draw(f: Frame) {
     zubo: { ...S.zubo, y: S.zubo.y + (1 - easeOutCubic(prog(lt, 0, 0.6))) * 600, jump },
     dinko: { ...S.dinko, y: S.dinko.y + (1 - easeOutCubic(prog(lt, 0.25, 0.6))) * 600, jump },
   });
-  if (now) {
+  if (now && hostShown(f, now.talk.who)) {
     const [tx, ty] = S.mouth[now.talk.who];
     bubble(c, now.talk.text, S.bubble.x, S.bubble.y, S.bubble.w, tx, ty, now.k, { size: 50, fill: now.talk.who === 'zubo' ? '#e6f0ff' : '#e9fbe0' });
   }

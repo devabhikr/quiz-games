@@ -5,7 +5,7 @@
  * YouTube.)
  */
 import { fillLine, newOutro, type OutroBlock } from '../model';
-import { bubble, drawHosts } from '../draw/hosts';
+import { bubble, drawHosts, hostShown } from '../draw/hosts';
 import { background, bump, clamp01, easeOutBack, easeOutCubic, fitText, H, INK, isTall, prog, rand, textBlock, W, withScale } from '../draw/kit';
 import { star } from '../mascot';
 import { sayLines, stage, talkAt, type Talk } from './intro';
@@ -67,7 +67,7 @@ function draw(f: Frame) {
     zubo: { ...S.zubo, y: S.zubo.y + (1 - easeOutCubic(prog(lt, 0, 0.6))) * 500, jump: wave },
     dinko: { ...S.dinko, y: S.dinko.y + (1 - easeOutCubic(prog(lt, 0.2, 0.6))) * 500, jump: wave },
   });
-  if (now) {
+  if (now && hostShown(f, now.talk.who)) {
     const [tx, ty] = S.mouth[now.talk.who];
     bubble(c, now.talk.text, S.bubble.x, S.bubble.y, S.bubble.w, tx, ty, now.k, { size: 50, fill: now.talk.who === 'zubo' ? '#e6f0ff' : '#e9fbe0' });
   }
