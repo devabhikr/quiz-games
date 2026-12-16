@@ -11,16 +11,22 @@ import type { QuizProject } from './model';
 import { clamp01, easeInOut, easeOutCubic, H, rand, W, type Assets, type Ctx } from './draw/kit';
 import { templateOf } from './templates';
 import type { Frame, Scene } from './templates/types';
-import { sceneAt, TRANS, type QuizTimeline } from './timeline';
+import { blockLook, sceneAt, TRANS, type QuizTimeline } from './timeline';
+import { setActive, type Hit } from './look/active';
 
 export { H, W, type Assets } from './draw/kit';
 export { optionBoxes } from './templates/gk4';
 
-function drawScene(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, s: Scene, t: number) {
+function drawScene(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, s: Scene, t: number, hits: Hit[] | null = null) {
   c.save();
   const f: Frame = { c, p, tl, a, t, lt: t - s.start, s };
-  templateOf(s.template).draw(f);
-  c.restore();
+  setActive(blockLook(p, s.block), hits, f.lt);
+  try {
+    templateOf(s.template).draw(f);
+  } finally {
+    setActive({});
+    c.restore();
+  }
 }
 
 /** Paint blobs that grow to cover the screen (cover 0..1). */
@@ -61,8 +67,10 @@ export const transitionKind = (tl: QuizTimeline, i: number): 'slide' | 'splash' 
 /**
  * Draws the video at time t onto `c`, whose canvas is `scale` × 1920 × 1080.
  * `scratch` gives two spare canvases of the same size (for slides).
+ * `hits`, when given, collects where each element (box, timer, text…) was
+ * drawn, in canvas pixels, so a tap on the preview can find it.
  */
-export function drawFrame(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, t: number, scale: number, scratch?: () => [HTMLCanvasElement, HTMLCanvasElement]) {
+export function drawFrame(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, t: number, scale: number, scratch?: () => [HTMLCanvasElement, HTMLCanvasElement], hits?: Hit[]) {
   c.setTransform(scale, 0, 0, scale, 0, 0);
   if (!tl.scenes.length) {
     c.fillStyle = '#222';
@@ -74,7 +82,7 @@ export function drawFrame(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, t
   const lt = t - s.start;
   const kind = lt < TRANS ? transitionKind(tl, i) : null;
   if (!kind) {
-    drawScene(c, p, tl, a, s, t);
+    drawScene(c, p, tl, a, s, t, hits ?? null);
     return;
   }
   const prev = tl.scenes[i - 1];

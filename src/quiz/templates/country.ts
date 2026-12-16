@@ -12,7 +12,8 @@
  * the card has a photo the name slides down and the photo pops in above it.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, easeInOut, easeOutBack, fitText, H, INK, mix, prog, rr, textBlock, W, withScale, type Ctx } from '../draw/kit';
+import { bump, chunkyBox, easeInOut, easeOutBack, fitText, H, INK, mix, prog, rr, textBlock, W, withScale, type Ctx, themedBackground, isDark } from '../draw/kit';
+import { element, paletteOf } from '../look/active';
 import { capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, levelCard, numberCoin, photoCard, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
@@ -134,7 +135,9 @@ function tileRow(c: Ctx, tiles: CountryTile[], round: Round, cy: number, scale: 
   const total = count * size + Math.max(0, count - 1) * size * gap;
   let x = W / 2 - total / 2;
   const dark = prog(reveal, 0, 0.3);
-  tiles.forEach((t, i) => {
+  // The tiles are the "answers" part: tap them to restyle (a palette colours them).
+  element(c, 'option', x, cy - size / 2, total, size, () =>
+    tiles.forEach((t, i) => {
     const wk = widthOf(t);
     const cx = x + (size * wk) / 2;
     x += size * wk * (1 + gap);
@@ -145,12 +148,14 @@ function tileRow(c: Ctx, tiles: CountryTile[], round: Round, cy: number, scale: 
     const hop = t.vowel ? bump(prog(reveal, 0.15 + i * 0.05, 0.45)) * 30 * scale : Math.sin(lt * 3 + i * 0.6) * 3;
     const s = easeOutBack(k) * (t.vowel && round === 'hard' ? grow : 1);
     withScale(c, cx, cy - hop, s, () => {
-      const fill = mix('#ffffff', '#1b1b2a', dark);
+      const base = paletteOf(i, ['#ffffff']);
+      const fill = mix(base, '#1b1b2a', dark);
+      const ink = isDark(base) ? '#ffffff' : INK;
       chunkyBox(c, cx - size / 2, cy - hop - size / 2, size, size, size * 0.18, fill, 'rgba(0,0,0,0.3)', 8 * scale);
       const y = cy - hop + 3;
       if (!t.vowel) {
         const ft = fitText(c, t.ch, size * 0.8, 1, size * 0.66, 12, 900);
-        textBlock(c, ft.lines, ft.size, cx, y, mix(INK, '#ffffff', dark), undefined, 900);
+        textBlock(c, ft.lines, ft.size, cx, y, mix(ink, '#ffffff', dark), undefined, 900);
       } else if (vk > 0) {
         withScale(c, cx, y, vk, () => {
           const ft = fitText(c, t.ch, size * 0.8, 1, size * 0.66, 12, 900);
@@ -165,7 +170,8 @@ function tileRow(c: Ctx, tiles: CountryTile[], round: Round, cy: number, scale: 
         c.restore();
       }
     });
-  });
+    }),
+  );
 }
 
 function drawQuestion(f: Frame, d: GameQuestion) {
@@ -175,7 +181,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const reveal = lt - tm.reveal;
   const img = d.card.picture ? a.images.get(d.card.picture) : undefined;
   const ex = tm.explain !== null && d.explanation ? easeInOut(prog(lt, tm.explain - 0.2, 0.45)) : 0;
-  dotted(c, f.t, d.n);
+  themedBackground(c, f.p, f.a, f.t, () => dotted(c, f.t, d.n));
   numberCoin(c, d.n, prog(lt, tm.card, 0.4), 86, 80, '#ff9f1c');
   // With a photo and a fact box there is no room for the title, so it fades out.
   topTitle(c, WORDS[lang].title, 92, prog(lt, tm.card, 0.45) * (img ? 1 - ex : 1), { size: 76 });

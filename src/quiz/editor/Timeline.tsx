@@ -3,6 +3,10 @@
  * in video order. Click a block to edit it, drag it to move it, click the
  * strip to jump the preview there. The thin marks inside a round are its
  * questions.
+ *
+ * Under the blocks, like ProDraw: the scene track (each question is a bar;
+ * drag its right edge to give it more or less time to think) and the voice
+ * track (when Zubo and Dinko talk; click a bar to hear it from there).
  */
 import { useMemo, useRef, useState } from 'react';
 import { isRound, voiceKey, type Block, type QuizProject, type TemplateId } from '../model';
@@ -21,22 +25,39 @@ interface Props {
   onSeek: (t: number) => void;
   onMove: (from: number, to: number) => void;
   onAdd: (template: TemplateId) => void;
+  /** A question's bar was stretched: its new time to think (seconds). */
+  onStretch: (blockIndex: number, cardId: string, seconds: number) => void;
 }
+
+/** The question card a scene shows, and its time to think (questions only). */
+function sceneCard(tl: QuizTimeline, i: number): { id: string; think: number } | null {
+  const s = tl.scenes[i];
+  if (s.kind !== 'question') return null;
+  const d = s.data as { card?: { id: string }; times?: { think: number; timerEnd: number } };
+  if (!d.card || !d.times) return null;
+  return { id: d.card.id, think: d.times.timerEnd - d.times.think };
+}
+
+/** Time to think is kept between these (seconds), in half seconds. */
+export const stretchTime = (think: number, dt: number) => Math.max(2, Math.min(30, Math.round((think + dt) * 2) / 2));
 
 const ZOOMS = [2, 4, 8, 14, 24];
 
 function blockProblem(b: Block): string {
   if (isRound(b)) return templateOf(b.template).count?.(b as never) ? '' : 'No questions ready yet';
+  if (b.template === 'sting') return '';
   if (!b.lines.some((l) => l.text.trim())) return 'No lines';
   return '';
 }
 
-export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAdd }: Props) {
+export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAdd, onStretch }: Props) {
   const [zoom, setZoom] = useState(1);
   const [menu, setMenu] = useState(false);
   const [drag, setDrag] = useState<{ from: number; dx: number; to: number } | null>(null);
   const press = useRef<{ i: number; x0: number; moved: boolean; id: number } | null>(null);
   const track = useRef<HTMLDivElement>(null);
+  /** A question bar being stretched: which scene, from where, and by how many pixels. */
+  const [stretch, setStretch] = useState<{ i: number; x0: number; dx: number; pps: number; think: number; id: number } | null>(null);
   const strip = useMemo(() => stripLayout(tl.spans, ZOOMS[zoom]), [tl.spans, zoom]);
   const px = strip.toX(time);
   // Blocks with lines whose voice is not made yet (the hosts only mime there).
@@ -103,6 +124,7 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
         <span className="qz-muted tl-count">
           {p.blocks.length} blocks · {tl.count} questions
         </span>
+        <span className="qz-muted tl-legend">Rows: blocks, scenes (drag a question’s right edge to change its time), voices</span>
         <div className="qz-grow" />
         <button type="button" className="btn icon" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0}>
           −
@@ -183,6 +205,73 @@ export function Timeline({ p, tl, time, selected, onSelect, onSeek, onMove, onAd
                   {silent.has(i) && <span className="tl-warn" title="Some lines here have no voice yet: make voices in Video settings"> · no voice yet</span>}
                 </span>
                 <span className="tl-len">{clock(at.end - at.start)}</span>
+              </div>
+            );
+          })}
+          {tl.scenes.map((s, i) => {
+            const at = strip.blocks[s.block];
+            if (!at) return null;
+            const x0 = strip.toX(s.start);
+            let w = Math.max(3, strip.toX(s.end) - x0 - 2);
+            const card = sceneCard(tl, i);
+            const pps = at.w / Math.max(0.001, at.end - at.start);
+            const live = stretch?.i === i ? stretch : null;
+            if (live) w = Math.max(3, w + live.dx);
+            const label = templateOf(s.template).sceneLabel(s);
+            const think = live && card ? stretchTime(live.think, live.dx / live.pps) : null;
+            return (
+              <div
+                key={`s${i}`}
+                className={`tl-scene${s.kind === 'question' ? ' q' : ''}`}
+                style={{ left: x0 + 12, width: w, ['--c' as string]: templateOf(s.template).colour }}
+                title={card ? `${label}: ${card.think} s to think. Drag the right edge to change it.` : label}
+                onPointerDown={(e) => {
+                  if ((e.target as HTMLElement).closest('.tl-stretch')) return;
+                  e.stopPropagation();
+                  onSeek(s.start + Math.min(2, (s.end - s.start) / 2));
+                }}
+              >
+                <span>{think !== null ? `${think} s` : label}</span>
+                {card && (
+                  <span
+                    className="tl-stretch"
+                    data-testid={`tl-stretch-${i}`}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setStretch({ i, x0: e.clientX, dx: 0, pps, think: card.think, id: e.pointerId });
+                    }}
+                    onPointerMove={(e) => {
+                      if (stretch?.i !== i || stretch.id !== e.pointerId) return;
+                      setStretch({ ...stretch, dx: e.clientX - stretch.x0 });
+                    }}
+                    onPointerUp={() => {
+                      if (stretch?.i !== i) return;
+                      const next = stretchTime(stretch.think, stretch.dx / stretch.pps);
+                      setStretch(null);
+                      if (next !== card.think) onStretch(s.block, card.id, next);
+                    }}
+                    onPointerCancel={() => setStretch(null)}
+                  />
+                )}
+              </div>
+            );
+          })}
+          {tl.talk.map((v, i) => {
+            const x0 = strip.toX(v.start);
+            const w = Math.max(3, strip.toX(v.end) - x0);
+            return (
+              <div
+                key={`v${i}`}
+                className={`tl-voice ${v.who}`}
+                style={{ left: x0 + 12, width: w }}
+                title={`${v.who === 'zubo' ? 'Zubo' : 'Dinko'} talks`}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onSeek(v.start);
+                }}
+              >
+                {w > 16 ? (v.who === 'zubo' ? 'Z' : 'D') : ''}
               </div>
             );
           })}

@@ -13,7 +13,7 @@
  * frame on a yellow label and confetti bursts.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, clamp01, coverImage, easeInOut, easeOutBack, easeOutCubic, fitText, font, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx } from '../draw/kit';
+import { bump, chunkyBox, clamp01, coverImage, easeInOut, easeOutBack, easeOutCubic, fitText, font, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import type { Img, MakeCanvas } from '../mascot';
 import { blankWith, capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberCoin, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
@@ -362,7 +362,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const tm = d.times;
   const img = d.card.picture ? a.images.get(d.card.picture) : undefined;
   const ex = tm.explain !== null && d.explanation ? easeOutCubic(prog(lt, tm.explain - 0.2, 0.45)) : 0;
-  savanna(c, f.t, d.round);
+  themedBackground(c, f.p, f.a, f.t, () => savanna(c, f.t, d.round));
   numberCoin(c, d.n, prog(lt, tm.card, 0.4));
   sign(c, WORDS[p.voice.lang].title, prog(lt, tm.card, 0.6));
   c.save();

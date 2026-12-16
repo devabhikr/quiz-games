@@ -11,7 +11,7 @@
  * A card without a picture shows its name in big letters on a colour.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, clamp01, coverImage, cross, easeInOut, easeOutBack, fitText, H, INK, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx } from '../draw/kit';
+import { bump, chunkyBox, clamp01, coverImage, cross, easeInOut, easeOutBack, fitText, H, INK, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
 import type { Img } from '../mascot';
 import { blankWith, capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberStar, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
@@ -135,7 +135,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const reveal = lt - tm.reveal;
   const rk = prog(reveal, 0, 0.35);
   const swap = easeInOut(prog(reveal, 0.9, 0.7));
-  rings(c, f.t, d.round);
+  themedBackground(c, f.p, f.a, f.t, () => rings(c, f.t, d.round));
   numberStar(c, d.n, prog(lt, tm.card, 0.4), 92, 82, '#ffd23f');
   topTitle(c, d.card.prompt, 112, prog(lt, tm.card, 0.45), { maxW: 1500, size: 66 });
 

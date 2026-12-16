@@ -15,6 +15,9 @@ import {
   background, bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, mix, OPTION_COLOURS, prog, rand, RIGHT, ROUND_COLOURS, rr, textBlock, tick, W, withScale,
 } from '../draw/kit';
 import { star } from '../mascot';
+import { activeLook, element, fillOf, inkOf, ownEntrance, paletteOf } from '../look/active';
+import { cardStyle, drawTitleCard } from '../look/cards';
+import { timerState, timerStyle } from '../look/timers';
 import type { Frame, Template } from './types';
 
 /** When the parts of a question happen, in seconds from the scene's start. */
@@ -121,6 +124,54 @@ export function optionBoxes(n: number, picture: boolean): Box[] {
 }
 
 const PIC: Box = { x: 360, y: 360, w: 580, h: 520 };
+
+/** A scene template of this game: where the question, picture and options sit. */
+export interface GkLayout {
+  id: string;
+  name: string;
+  pic: Box;
+  options(n: number, picture: boolean): Box[];
+}
+
+const column = (x: number, w: number) => (n: number): Box[] => {
+  const h = n > 3 ? 120 : 140;
+  const gap = n > 3 ? 26 : 34;
+  const top = 360 + (4 * 120 + 3 * 26 - (n * h + (n - 1) * gap)) / 2;
+  return Array.from({ length: n }, (_, i) => ({ x, y: top + i * (h + gap), w, h }));
+};
+
+/** The scene templates of the 4-option game (Easy, Medium and Hard rounds can each use a different one). */
+export const GK_LAYOUTS: GkLayout[] = [
+  { id: 'classic', name: 'Picture left', pic: PIC, options: (n, picture) => optionBoxes(n, picture) },
+  { id: 'mirror', name: 'Picture right', pic: { x: 980, y: 360, w: 580, h: 520 }, options: (n, picture) => (picture ? column(260, 660)(n) : optionBoxes(n, false)) },
+  {
+    id: 'grid',
+    name: 'Small picture, grid',
+    pic: { x: 150, y: 380, w: 480, h: 460 },
+    options: (n, picture) => {
+      if (!picture) return optionBoxes(n, false);
+      const w = 520;
+      const h = 190;
+      return Array.from({ length: n }, (_, i) => ({ x: 700 + (i % 2) * (w + 40), y: 400 + Math.floor(i / 2) * (h + 50), w, h }));
+    },
+  },
+  {
+    id: 'row',
+    name: 'Answers in a row',
+    pic: { x: 680, y: 350, w: 560, h: 410 },
+    options: (n, picture) => {
+      const gap = 26;
+      const left = 330;
+      const span = 1260;
+      const w = (span - gap * (n - 1)) / n;
+      const h = picture ? 150 : 230;
+      const y = picture ? 800 : 520;
+      return Array.from({ length: n }, (_, i) => ({ x: left + i * (w + gap), y, w, h }));
+    },
+  },
+];
+
+export const gkLayout = (id: string | undefined) => GK_LAYOUTS.find((l) => l.id === id) ?? GK_LAYOUTS[0];
 const ZUBO = { x: -30, y: 700, size: 360 };
 const DINKO = { x: 1650, y: 790, size: 280, flip: true };
 
@@ -134,18 +185,19 @@ function drawQuestion(f: Frame) {
   background(c, p, a, t);
 
   // Top: question number and level.
-  const topIn = easeOutBack(prog(lt, tm.card, 0.4));
-  withScale(c, 210, 75, topIn, () => {
-    chunkyBox(c, 50, 40, 320, 72, 36, '#ffffff', 'rgba(0,0,0,0.25)', 7);
+  const lay = gkLayout(activeLook().layout);
+  const topIn = easeOutBack(ownEntrance('badge', prog(lt, tm.card, 0.4)));
+  element(c, 'badge', 50, 40, 320, 80, () => withScale(c, 210, 75, topIn, () => {
+    chunkyBox(c, 50, 40, 320, 72, 36, fillOf('badge', '#ffffff'), 'rgba(0,0,0,0.25)', 7);
     const label = fitText(c, w.question(d.n, d.total), 290, 1, 40, 24);
-    textBlock(c, label.lines, label.size, 210, 77, INK);
-  });
+    textBlock(c, label.lines, label.size, 210, 77, inkOf('badge', INK));
+  }), lt - tm.card);
   const rc = ROUND_COLOURS[d.round][0];
-  withScale(c, 1710, 75, topIn, () => {
+  element(c, 'badge', 1550, 40, 320, 80, () => withScale(c, 1710, 75, topIn, () => {
     chunkyBox(c, 1550, 40, 320, 72, 36, rc, 'rgba(0,0,0,0.25)', 7);
     const label = fitText(c, w.round[d.round].toUpperCase(), 280, 1, 42, 24);
     textBlock(c, label.lines, label.size, 1710, 77, '#ffffff');
-  });
+  }), lt - tm.card);
 
   // Timer bar: full until the timer starts, drains, gone after the reveal.
   const think = tm.timerEnd - tm.think;
@@ -155,7 +207,16 @@ function drawQuestion(f: Frame) {
   const secs = Math.ceil(left * think - 1e-6);
   const hurry = lt >= tm.think && lt < tm.reveal && secs <= 3;
   const shake = hurry ? Math.sin(lt * 50) * 4 : 0;
-  withScale(c, 960, 76, tin * tout, () => {
+  const ownTimer = timerStyle(activeLook().timer);
+  if (ownTimer) {
+    element(c, 'timer', 500, 52, 920, 48, () =>
+      withScale(c, 960, 76, ownEntrance('timer', tin) * tout, () => {
+        c.save();
+        c.translate(shake, 0);
+        ownTimer.draw(c, 500, 52, 920, 48, timerState(tm, lt, fillOf('timer', '#2ecc71')));
+        c.restore();
+      }), lt - tm.card - 0.1);
+  } else element(c, 'timer', 440, 28, 990, 96, () => withScale(c, 960, 76, ownEntrance('timer', tin) * tout, () => {
     c.save();
     c.translate(shake, 0);
     rr(c, 500, 52, 920, 48, 24);
@@ -182,78 +243,79 @@ function drawQuestion(f: Frame) {
       textBlock(c, [String(lt < tm.think ? Math.round(think) : Math.max(0, secs))], 44, 500, 79, INK);
     });
     c.restore();
-  });
+  }), lt - tm.card - 0.1);
 
   // Question card drops in.
-  const cardK = easeOutBack(prog(lt, tm.card, 0.5));
-  if (cardK > 0) {
-    c.save();
-    c.translate(0, (1 - cardK) * -420);
-    chunkyBox(c, 120, 140, 1680, 180, 40, '#ffffff', 'rgba(0,0,0,0.25)', 12);
-    const qt = fitText(c, d.card.question, 1580, 2, 66, 34);
-    textBlock(c, qt.lines, qt.size, 960, 230, INK);
-    c.restore();
-  }
+  const cardK = easeOutBack(ownEntrance('question', prog(lt, tm.card, 0.5)));
+  if (cardK > 0)
+    element(c, 'question', 120, 140, 1680, 190, () => {
+      c.translate(0, (1 - cardK) * -420);
+      chunkyBox(c, 120, 140, 1680, 180, 40, fillOf('question', '#ffffff'), 'rgba(0,0,0,0.25)', 12);
+      const qt = fitText(c, d.card.question, 1580, 2, 66, 34);
+      textBlock(c, qt.lines, qt.size, 960, 230, inkOf('question', INK));
+    }, lt - tm.card);
 
   // Picture pops in with a little turn.
   const img = d.card.picture ? a.images.get(d.card.picture) : undefined;
   const reveal = lt - tm.reveal;
+  const PIC = lay.pic;
   if (img) {
-    const k = prog(lt, tm.picture, 0.55);
+    const k = ownEntrance('picture', prog(lt, tm.picture, 0.55));
     const sc = easeOutBack(k) * (1 + bump(prog(reveal, 0, 0.5)) * 0.04);
     const rot = (1 - easeOutCubic(k)) * -0.18 + Math.sin(lt * 1.3) * 0.012;
     const cx = PIC.x + PIC.w / 2;
     const cy = PIC.y + PIC.h / 2;
-    if (sc > 0) {
-      c.save();
+    if (sc > 0)
+      element(c, 'picture', PIC.x - 14, PIC.y - 14, PIC.w + 28, PIC.h + 28, () => {
       c.translate(cx, cy);
       c.rotate(rot);
       c.scale(sc, sc);
       c.translate(-cx, -cy);
-      chunkyBox(c, PIC.x - 14, PIC.y - 14, PIC.w + 28, PIC.h + 28, 40, '#ffffff', 'rgba(0,0,0,0.25)', 12);
+      chunkyBox(c, PIC.x - 14, PIC.y - 14, PIC.w + 28, PIC.h + 28, 40, fillOf('picture', '#ffffff'), 'rgba(0,0,0,0.25)', 12);
       c.save();
       rr(c, PIC.x, PIC.y, PIC.w, PIC.h, 28);
       c.clip();
       coverImage(c, img, PIC.x, PIC.y, PIC.w, PIC.h);
       c.restore();
-      c.restore();
-    }
+    }, lt - tm.picture);
   }
 
   // Suspense during the pause: the right answer is still hidden, the options pulse.
   const pausing = lt >= tm.timerEnd && lt < tm.reveal;
 
   // Options slide in one by one; at the reveal the right one pops green, the rest fade.
-  const boxes = optionBoxes(d.options.length, !!img);
+  const boxes = lay.options(d.options.length, !!img);
   d.options.forEach((text, i) => {
     const b = boxes[i];
-    const k = prog(lt, tm.options[i], 0.45);
+    const k = ownEntrance('option', prog(lt, tm.options[i], 0.45));
     if (k <= 0) return;
     const e = easeOutBack(k);
     const right = i === d.card.answer;
     const rk = prog(reveal, 0, 0.35);
-    c.save();
+    element(c, 'option', b.x, b.y, b.w, b.h, () => {
     c.translate((1 - e) * 1100, 0);
-    c.globalAlpha = clamp01(k * 3) * (right ? 1 : 1 - rk * 0.55);
+    c.globalAlpha *= clamp01(k * 3) * (right ? 1 : 1 - rk * 0.55);
     const beat = pausing ? 1 + Math.max(0, Math.sin((lt - tm.timerEnd) * 14 - i * 0.9)) * 0.03 : 1;
     const pop = right ? 1 + bump(prog(reveal, 0, 0.5)) * 0.14 + (reveal > 0 ? 0.03 : 0) : 1 - rk * 0.04;
     const wobble = !right && reveal > 0 ? Math.sin(reveal * 40) * Math.exp(-reveal * 6) * 10 : 0;
     withScale(c, b.x + b.w / 2, b.y + b.h / 2, pop * beat, () => {
       c.translate(wobble, 0);
-      const base = OPTION_COLOURS[i % OPTION_COLOURS.length];
+      const base = paletteOf(i, OPTION_COLOURS);
       const fill = right ? mix(base, RIGHT, rk) : mix(base, '#9aa0a6', rk);
       chunkyBox(c, b.x, b.y, b.w, b.h, 34, fill, 'rgba(0,0,0,0.25)', 10);
-      // Letter in a white circle.
-      const r = Math.min(46, b.h * 0.36);
-      const lx = b.x + 24 + r;
-      const ly = b.y + b.h / 2;
+      // Letter in a white circle: at the left, or on the top edge of a narrow box (answers in a row).
+      const narrow = b.w < 420;
+      const r = narrow ? 34 : Math.min(46, b.h * 0.36);
+      const lx = narrow ? b.x + b.w / 2 : b.x + 24 + r;
+      const ly = b.y + b.h / 2 + (narrow ? 12 : 0);
+      const cy0 = narrow ? b.y + 4 : ly;
       c.beginPath();
-      c.arc(lx, ly, r, 0, Math.PI * 2);
+      c.arc(lx, cy0, r, 0, Math.PI * 2);
       c.fillStyle = '#ffffff';
       c.fill();
-      textBlock(c, [OPTION_LETTERS[i]], r * 1.2, lx, ly + 3, fill);
+      textBlock(c, [OPTION_LETTERS[i]], r * 1.2, lx, cy0 + 3, fill);
       // A small picture on the option, if it has one.
-      let tx = lx + r + 30;
+      let tx = narrow ? b.x + 24 : lx + r + 30;
       const op = d.card.optionPictures[i] ? a.images.get(d.card.optionPictures[i]!) : undefined;
       if (op) {
         const s = b.h - 28;
@@ -266,14 +328,14 @@ function drawQuestion(f: Frame) {
         c.restore();
         tx += s + 20;
       }
-      const tw = b.x + b.w - 70 - tx;
+      const tw = b.x + b.w - (narrow ? 24 : 70) - tx;
       const ft = fitText(c, text, tw, 2, b.h * 0.4, 26);
-      textBlock(c, ft.lines, ft.size, tx + tw / 2, ly + 3, '#ffffff', 'rgba(0,0,0,0.18)');
+      textBlock(c, ft.lines, ft.size, tx + tw / 2, ly + 3, inkOf('option', '#ffffff'), 'rgba(0,0,0,0.18)');
       // Tick or cross.
       const bk = easeOutBack(prog(reveal, 0.1, 0.4));
       if (bk > 0) withScale(c, b.x + b.w - 10, b.y + 10, bk, () => (right ? tick(c, b.x + b.w - 10, b.y + 10, 40) : cross(c, b.x + b.w - 10, b.y + 10, 28)));
     });
-    c.restore();
+    }, lt - tm.options[i]);
   });
 
   // Confetti from the right answer.
@@ -335,6 +397,15 @@ function drawRound(f: Frame) {
   const d = f.s.data as RoundData;
   const w = wordsFor(p.voice.lang);
   const [c1, c2] = ROUND_COLOURS[d.round];
+  const shared = cardStyle(activeLook().card);
+  if (shared) {
+    drawTitleCard(c, shared.id, { lt, colours: [c1, c2], level: w.level(d.level), title: w.roundTitle(d.round), filled: d.round === 'easy' ? 1 : d.round === 'medium' ? 2 : 3 });
+    drawHosts(f, {
+      zubo: { x: 20, y: 560, size: 440, thumbs: lt > 1 && lt < 1.8, jump: bump(prog(lt, 0.5, 0.6)) * 0.18 },
+      dinko: { x: 1580, y: 720, size: 320, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
+    });
+    return;
+  }
   const g = c.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, W * 0.7);
   g.addColorStop(0, c1);
   g.addColorStop(1, c2);
@@ -357,17 +428,17 @@ function drawRound(f: Frame) {
   c.restore();
   const cx = W / 2 + 150;
   const lk = easeOutBack(prog(lt, 0.35, 0.4));
-  withScale(c, cx, 330, lk, () => {
-    chunkyBox(c, cx - 180, 285, 360, 90, 45, '#ffffff', 'rgba(0,0,0,0.25)', 8);
-    textBlock(c, [w.level(d.level)], 54, cx, 333, c2);
-  });
+  element(c, 'badge', cx - 190, 280, 380, 100, () => withScale(c, cx, 330, lk, () => {
+    chunkyBox(c, cx - 180, 285, 360, 90, 45, fillOf('badge', '#ffffff'), 'rgba(0,0,0,0.25)', 8);
+    textBlock(c, [w.level(d.level)], 54, cx, 333, inkOf('badge', c2));
+  }));
   const zk = prog(lt, 0.55, 0.5);
   if (zk > 0) {
     const z = 1 + (1 - easeOutBack(zk)) * 1.6;
     c.save();
     c.globalAlpha = clamp01(zk * 2.5);
     const title = fitText(c, w.roundTitle(d.round).toUpperCase(), 1000, 1, 170, 80, 900);
-    withScale(c, cx, 520, z, () => textBlock(c, title.lines, title.size, cx, 520, '#ffffff', INK, 900));
+    element(c, 'title', cx - 560, 420, 1120, 200, () => withScale(c, cx, 520, z, () => textBlock(c, title.lines, title.size, cx, 520, inkOf('title', '#ffffff'), INK, 900)));
     c.restore();
   }
   // Stars for how hard it is.

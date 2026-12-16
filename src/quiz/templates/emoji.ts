@@ -9,7 +9,7 @@
  * card has a picture, the emojis make room and the picture pops in.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, easeOutBack, easeOutCubic, fitText, font, INK, prog, rr, textBlock, W, withScale, type Ctx } from '../draw/kit';
+import { bump, chunkyBox, easeOutBack, easeOutCubic, fitText, font, INK, prog, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import type { MakeCanvas } from '../mascot';
 import { capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, levelCard, numberCoin, photoCard, sunburst, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
@@ -167,8 +167,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const reveal = lt - tm.reveal;
   const img = d.card.picture ? a.images.get(d.card.picture) : undefined;
   const ex = tm.explain !== null && d.explanation ? easeOutCubic(prog(lt, tm.explain - 0.2, 0.45)) : 0;
-  sunburst(c, W / 2, 470, '#bfe6ff', '#4aa8ef', f.t, 22, 0.08);
-  floatingDots(c, f.t, 5, 0.12, 16);
+  themedBackground(c, f.p, f.a, f.t, () => { sunburst(c, W / 2, 470, '#bfe6ff', '#4aa8ef', f.t, 22, 0.08); floatingDots(c, f.t, 5, 0.12, 16); });
   numberCoin(c, d.n, prog(lt, tm.card, 0.4), 90, 84, '#7ed957');
   title(c, WORDS[lang].title, prog(lt, tm.card, 0.45));
 
