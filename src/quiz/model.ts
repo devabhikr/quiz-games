@@ -339,7 +339,32 @@ export interface QuizProject {
   audio: AudioItem[];
   /** A long (wide, 16:9) video, or a Short (tall, 9:16, a minute at most) with its own tall layouts. */
   format?: VideoFormat;
+  /** Pictures a JSON import asked for, by file name (to fill later from a folder). */
+  wanted?: WantedPicture[];
   updated: number;
+}
+
+/** Where a picture goes: the card's main picture, item/option n (0 = A), or the video background. */
+export type PictureSlot = 'picture' | 'background' | `item:${number}`;
+
+/** A picture the video expects, by its file name. */
+export interface WantedPicture {
+  /** The file name by the rule (like 2-q3-a.png). */
+  name: string;
+  /** Another name the JSON gave it (matched too). */
+  also?: string;
+  /** An https link (or a data: picture) to fetch it from. */
+  url?: string;
+  /** Block and card it fills ('' for the background). */
+  block: string;
+  card: string;
+  slot: PictureSlot;
+  /** What should be in it, like "Round 2 · Q3 · option B: Cheetah". */
+  what: string;
+  /** What the JSON's "pictureNotes" says it should show. */
+  note?: string;
+  /** The section it is listed under, like "Round 2: Guess the Animal (Easy)". */
+  section: string;
 }
 
 export type VideoFormat = 'long' | 'short';
@@ -556,6 +581,7 @@ export function fixProject(p: Partial<QuizProject> & OldProject & { id: string }
     look: p.look && typeof p.look === 'object' ? p.look : {},
     audio: (Array.isArray(p.audio) ? p.audio : []).filter((a) => a && typeof a.src === 'string').map((a) => ({ ...newAudio(a.src, '', 0, ''), ...a })),
     ...(p.format === 'short' ? { format: 'short' as const } : {}),
+    ...(Array.isArray(p.wanted) ? { wanted: p.wanted.filter((w) => w && typeof w.name === 'string' && typeof w.slot === 'string') } : {}),
     updated: p.updated ?? Date.now(),
   };
 }

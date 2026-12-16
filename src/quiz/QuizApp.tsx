@@ -23,6 +23,7 @@ import { canStandIn, dueLines, hush, sayLine } from './standIn';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
 import { gamesIn, savedLabel, SHORT_QUESTIONS, shortFrom, startProject, startShort, type SavedQuiz } from './starters';
 import { GamePicker } from './editor/GamePicker';
+import { JsonDialog, MissingPicturesNote, PicturesFold } from './editor/JsonPanel';
 import { questionCount, templateOf } from './templates';
 import type { QuestionData } from './templates/gk4';
 import { Timeline } from './editor/Timeline';
@@ -318,6 +319,7 @@ export function QuizApp() {
   const [p, setP] = useState<QuizProject | null>(null);
   const [saved, setSaved] = useState<SavedQuiz[]>([]);
   const [picker, setPicker] = useState(false);
+  const [jsonOpen, setJsonOpen] = useState(false);
   const [note, setNote] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [time, setTime] = useState(0);
@@ -550,6 +552,9 @@ export function QuizApp() {
             </option>
           ))}
         </select>
+        <button type="button" className="btn" onClick={() => setJsonOpen(true)} data-testid="json-open" title="Build a whole video from JSON, export it, or copy the master prompt">
+          JSON
+        </button>
         <button
           type="button"
           className="btn"
@@ -583,6 +588,20 @@ export function QuizApp() {
             setPicker(false);
             setP(short ? startShort(newId(), kind, sample) : startProject(newId(), kind, sample));
             setSelected(null);
+          }}
+        />
+      )}
+      {jsonOpen && (
+        <JsonDialog
+          p={p}
+          onClose={() => setJsonOpen(false)}
+          onBuild={(next, msg) => {
+            void saveQuiz(p).catch(() => undefined);
+            setJsonOpen(false);
+            setP(next);
+            setSelected(null);
+            setNote(msg);
+            seek(0);
           }}
         />
       )}
@@ -641,6 +660,7 @@ const VideoPanel = memo(function VideoPanel({ p, tl, update, voices, missing }: 
       <VoiceSection p={p} update={update} voices={voices} fold={folds.fold('voices')} />
       <AudioFold p={p} tl={tl} update={update} missing={missing} fold={folds.fold('audio')} />
       <HostsSection p={p} update={update} fold={folds.fold('hosts')} />
+      <PicturesFold p={p} update={update} fold={folds.fold('pictures')} />
     </div>
   );
 });
@@ -1170,6 +1190,7 @@ const qualitiesOf = (p: QuizProject): readonly Quality[] =>
 const ExportPanel = memo(function ExportPanel({ p, tl, full, onMakeShort }: { p: QuizProject; tl: QuizTimeline; full: (height: number) => Assets; onMakeShort: (blockId: string, n: number) => void }) {
   return (
     <div className="qz-export">
+      <MissingPicturesNote p={p} />
       <VideoExport key={isShort(p) ? 'short' : 'long'} p={p} tl={tl} full={full} />
       {!isShort(p) && <MakeShort p={p} onMake={onMakeShort} />}
     </div>
