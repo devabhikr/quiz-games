@@ -1612,25 +1612,42 @@ select {
 .qz-format button {
   padding: 0 12px;
 }
-.qz.ed.short .qz-preview canvas {
-  aspect-ratio: 9 / 16;
-  width: auto;
-  height: min(74vh, 900px);
-  max-width: 100%;
+/* The tall preview fits the stage's width and the screen's height, with the
+   Play row and notes under it (never beside it). */
+.qz.ed.short .ed-stage .qz-preview {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
   margin: 0 auto;
 }
-.qz.ed.short .qz-controls {
-  max-width: 520px;
-  margin-left: auto;
-  margin-right: auto;
+.qz.ed.short .qz-preview canvas {
+  display: block;
+  aspect-ratio: 9 / 16;
+  height: auto;
+  width: 100%;
+  max-width: min(100%, calc(70vh * 9 / 16), calc(70dvh * 9 / 16));
+  margin: 0 auto;
 }
-.qz.ed.short .ed-stage .qz-preview {
-  display: flex;
-  justify-content: center;
+.qz.ed.short .qz-preview .qz-controls,
+.qz.ed.short .qz-preview .ed-voice-note {
+  width: 100%;
+  max-width: 100%;
 }
-@media (max-width: 900px) {
-  .qz.ed.short .qz-preview canvas {
-    height: auto;
-    width: min(100%, 60vh * 9 / 16);
-  }
+.qz.ed.short .ed-stage .qz-export {
+  max-width: 560px;
+}
+/* The stage never grows past its grid column, so nothing slides under the
+   Style panel or off the right edge. */
+.qz.ed.short .ed-stage {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.qz.ed.short .ed-voice-note {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+}
+.qz.ed.short .ed-voice-note > span {
+  min-width: 0;
 }
