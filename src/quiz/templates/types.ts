@@ -13,7 +13,7 @@ import type { Block, GameCard, QuizProject, Round, Speaker, TemplateId } from '.
 import type { Assets } from '../draw/kit';
 import type { TalkSpan } from '../talk';
 
-export type SceneKind = 'intro' | 'round' | 'question' | 'outro';
+export type SceneKind = 'intro' | 'round' | 'question' | 'outro' | 'media';
 
 export interface Scene {
   start: number;
@@ -52,6 +52,15 @@ export interface SoundClip {
   until?: number;
   /** Voice lines: length (s). */
   length?: number;
+  /** Starts playing this far into the file (s). */
+  offset?: number;
+  /** Fades in and out over these many seconds. */
+  fadeIn?: number;
+  fadeOut?: number;
+  /** Gets quieter while the voice talks (music does this always). */
+  bed?: boolean;
+  /** Music: also quieter during these stretches (under your own sounds). */
+  dips?: [number, number][];
 }
 
 export interface QuizTimeline {
@@ -85,6 +94,8 @@ export interface Builder {
   measure(who: Speaker, text: string): number;
   /** A sound effect at time `at`. */
   sfx(src: string, at: number, volume?: number): void;
+  /** Any other sound (your own video's sound), as it is. */
+  clip(c: SoundClip): void;
   /** Adds a scene `length` long from now, and moves now to its end. */
   scene(kind: SceneKind, length: number, data: unknown, opts?: { group?: string; splash?: string }): Scene;
 }
@@ -106,7 +117,7 @@ export interface Template<B extends Block = Block> {
   /** Shown in the "Add block" menu and on the timeline. */
   name: string;
   about: string;
-  kind: 'intro' | 'round' | 'outro';
+  kind: 'intro' | 'round' | 'outro' | 'media';
   /** Colour of its blocks on the timeline. */
   colour: string;
   create(): B;

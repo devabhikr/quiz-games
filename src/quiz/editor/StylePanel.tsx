@@ -42,6 +42,7 @@ function rolesOf(b: Block | null): Role[] {
   if (!b) return ROLES.map((r) => r.id);
   if (b.template === 'sting') return ['background', 'title'];
   if (b.template === 'intro' || b.template === 'outro') return ['background'];
+  if (b.template === 'media') return ['picture'];
   if (b.template === 'gk4') return ['background', 'question', 'option', 'timer', 'badge', 'picture', 'title'];
   return ['background', 'question', 'option', 'timer', 'badge', 'picture', 'title'];
 }

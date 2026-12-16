@@ -3,7 +3,7 @@
  * its scenes, voice lines and sounds, one after the other. Worked out from the
  * project only, so the preview, scrubbing and the exported video always match.
  */
-import { voiceKey, type QuizProject, type Speaker, type VoiceClip } from './model';
+import { audioLength, voiceKey, type AudioItem, type Overlay, type QuizProject, type Speaker, type VoiceClip } from './model';
 import { questionCount, templateOf } from './templates';
 import type { Builder, QuizTimeline, Scene, SoundClip, VoiceLine } from './templates/types';
 import type { TalkSpan } from './talk';
@@ -76,6 +76,9 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       const use = soundFor(blockLook(p, x.blockIndex), src);
       if (use) sounds.push({ src: use, start: s3(at), volume });
     },
+    clip(c) {
+      sounds.push({ ...c, start: s3(c.start) });
+    },
     scene(kind, length, data, opts = {}) {
       const block = p.blocks[x.blockIndex];
       const s: Scene = { start: s3(x.t), end: s3(x.t + length), block: x.blockIndex, template: block.template, kind, data, ...opts };
@@ -94,7 +97,22 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
     tpl.build(b as never, x);
     if (tpl.kind === 'round') before += scenes.filter((s) => s.block === i && s.kind === 'question').length;
     spans.push({ start, end: x.t });
+    // The sound of your own videos on top of the block.
+    for (const o of b.overlays ?? []) {
+      const w = overlayWindow(o, start, x.t);
+      if (o.kind === 'video' && !o.mute && o.volume > 0 && w && o.length > 0) sounds.push({ src: o.src, start: s3(w.start), volume: o.volume, until: s3(Math.min(w.end, w.start + o.length)) });
+    }
   });
+  const duration = s3(x.t);
+  // Your own sounds on the voice row.
+  const own: [number, number][] = [];
+  for (const a of p.audio ?? []) {
+    const at = audioStart(p, spans, a);
+    if (at === null || at >= duration || audioLength(a) <= 0) continue;
+    const until = s3(Math.min(duration, at + audioLength(a)));
+    sounds.push({ src: a.src, start: s3(at), volume: a.volume, offset: a.trimStart, until, fadeIn: a.fadeIn, fadeOut: a.fadeOut, bed: a.underVoices || undefined });
+    if (a.duckMusic) own.push([s3(at), until]);
+  }
   // Music under the blocks that have it on (neighbouring blocks share one stretch).
   if (p.music) {
     const n = p.blocks.length;
@@ -105,11 +123,11 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       }
       let j = i;
       while (j + 1 < n && p.blocks[j + 1].music) j++;
-      if (spans[j].end > spans[i].start) sounds.unshift({ src: p.music, start: spans[i].start, volume: 0.22, loop: true, until: spans[j].end });
+      if (spans[j].end > spans[i].start) sounds.unshift({ src: p.music, start: spans[i].start, volume: 0.22, loop: true, until: spans[j].end, dips: own.length ? own : undefined });
       i = j + 1;
     }
   }
-  return { scenes, duration: s3(x.t), sounds, talk, lines, spans, count };
+  return { scenes, duration, sounds, talk, lines, spans, count };
 }
 
 /** Which scene is on at time t (the last one after the end). */
@@ -123,4 +141,46 @@ export function sceneAt(tl: QuizTimeline, t: number): number {
 export function blockAt(tl: QuizTimeline, t: number): number {
   const i = sceneAt(tl, t);
   return i < 0 ? -1 : tl.scenes[i].block;
+}
+
+/** When a sound of your own starts on the video (null when its block is gone). */
+export function audioStart(p: Pick<QuizProject, 'blocks'>, spans: { start: number }[], a: AudioItem): number | null {
+  if (a.whole) return 0;
+  const i = p.blocks.findIndex((b) => b.id === a.block);
+  if (i < 0 || !spans[i]) return null;
+  return Math.max(0, spans[i].start + a.at);
+}
+
+/** When an overlay shows on the video, for a block from `start` to `end` (null = never). */
+export function overlayWindow(o: Pick<Overlay, 'start' | 'end'>, start: number, end: number): { start: number; end: number } | null {
+  const a = start + Math.max(0, o.start);
+  const b = o.end > 0 ? Math.min(end, start + o.end) : end;
+  return b - a > 0.05 ? { start: a, end: b } : null;
+}
+
+/** A video that should show at time t, and where in the video file it should be. */
+export interface VideoAt {
+  src: string;
+  time: number;
+}
+
+/**
+ * Every video of your own on screen at time t (a "Your video" block and the
+ * videos on top of the block that is on), each with its time in the file, so
+ * the preview and the export can show the right frame.
+ */
+export function videosAt(p: QuizProject, tl: QuizTimeline, t: number): VideoAt[] {
+  if (!tl.scenes.length) return [];
+  const s = tl.scenes[sceneAt(tl, t)];
+  const out: VideoAt[] = [];
+  const b = p.blocks[s.block];
+  if (!b) return out;
+  if (b.template === 'media' && b.kind === 'video' && b.src) out.push({ src: b.src, time: Math.max(0, b.trimStart + (t - s.start)) });
+  const span = tl.spans[s.block];
+  for (const o of b.overlays ?? []) {
+    if (o.kind !== 'video' || !span) continue;
+    const w = overlayWindow(o, span.start, span.end);
+    if (w && t >= w.start && t < w.end) out.push({ src: o.src, time: o.length > 0 ? Math.min(t - w.start, o.length - 0.04) : t - w.start });
+  }
+  return out;
 }

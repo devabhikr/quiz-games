@@ -26,14 +26,26 @@ export function readyOf(b: RoundBlock) {
 export const shortRounds = (p: QuizProject) => p.blocks.filter((b): b is RoundBlock => isRound(b) && readyOf(b).length > 0);
 
 /** The project of a Short: one round with its first `n` ready questions, then a short ending. */
-export function shortsProject(p: QuizProject, blockId: string, n: number): QuizProject {
+/** A "Your video / picture" block put at the start or the end of a Short (an ad, a promo). */
+export interface ShortExtra {
+  id: string;
+  where: 'start' | 'end';
+}
+
+export function shortsProject(p: QuizProject, blockId: string, n: number, extra?: ShortExtra | null): QuizProject {
   const b = p.blocks.find((x) => x.id === blockId);
   if (!b || !isRound(b)) return { ...p, blocks: [] };
   const cards = readyOf(b).slice(0, Math.max(1, n));
   const round = { ...b, cards } as Block;
   const end = p.blocks.find((x) => x.template === 'outro');
   const outro = end && end.template === 'outro' ? { ...end, lines: end.lines.slice(0, 1) } : { ...newOutro(), lines: newOutro().lines.slice(0, 1) };
-  return { ...p, blocks: [round, { ...outro, look: b.look ?? outro.look }] };
+  const blocks: Block[] = [round, { ...outro, look: b.look ?? outro.look }];
+  const own = extra ? p.blocks.find((x) => x.id === extra.id && x.template === 'media') : null;
+  if (own) {
+    if (extra!.where === 'start') blocks.unshift(own);
+    else blocks.splice(1, 0, own);
+  }
+  return { ...p, blocks };
 }
 
 /** Sizes of a Short, best first (4K at 60 fps is the default, as for long videos). */

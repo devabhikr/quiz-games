@@ -12,6 +12,8 @@ import { buildTimeline, type SoundClip, type VoiceLine } from './timeline';
 
 /** How much quieter music gets while the voice talks. */
 const DUCK = 0.35;
+/** How much quieter music gets under your own sounds (when they ask for it). */
+const OWN_DUCK = 0.25;
 
 async function buffers(clips: SoundClip[]) {
   const map = new Map<string, AudioBuffer>();
@@ -21,46 +23,67 @@ async function buffers(clips: SoundClip[]) {
       try {
         map.set(src, await loadSource(src));
       } catch {
-        failed.push(src.startsWith('data:') ? 'a voice line' : src.replace(/^.*\//, ''));
+        failed.push(src.startsWith('data:') ? 'a voice line' : src.startsWith('media:') ? 'the sound of one of your own files (it may have no sound, or be missing)' : src.replace(/^.*\//, ''));
       }
     }),
   );
   return { map, failed };
 }
 
+/** How loud a clip is at timeline time `t`, with its fades (0..volume). */
+export function clipLevel(c: Pick<SoundClip, 'start' | 'volume' | 'fadeIn' | 'fadeOut'>, until: number, t: number): number {
+  let k = 1;
+  if (c.fadeIn && c.fadeIn > 0) k = Math.min(k, (t - c.start) / c.fadeIn);
+  if (c.fadeOut && c.fadeOut > 0) k = Math.min(k, (until - t) / c.fadeOut);
+  return c.volume * Math.max(0, Math.min(1, k));
+}
+
+/** When a clip stops on the timeline. */
+export function clipUntil(c: SoundClip, bufferLength: number, end: number): number {
+  if (c.loop) return Math.min(end, c.until ?? end);
+  const natural = c.start + Math.max(0, bufferLength - (c.offset ?? 0));
+  return Math.min(end, c.until !== undefined ? Math.min(c.until, natural) : natural);
+}
+
 /** Puts every clip on the context from timeline time `from` (now = `at` on the context). */
 function schedule(ctx: BaseAudioContext, clips: SoundClip[], map: Map<string, AudioBuffer>, from: number, at: number, end: number): AudioBufferSourceNode[] {
   const out: AudioBufferSourceNode[] = [];
   const voices = clips.filter((c) => c.voice).map((c) => [c.start, c.start + (c.length ?? 0)] as const);
+  const when = (tt: number) => at + Math.max(0, tt - from);
   for (const c of clips) {
     const buf = map.get(c.src);
     if (!buf) continue;
-    const until = Math.min(end, c.loop ? (c.until ?? end) : c.start + buf.duration);
-    if (until <= from) continue;
+    const until = clipUntil(c, buf.duration, end);
+    if (until <= from || until <= c.start) continue;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = !!c.loop;
+    // Two steps of loudness: the clip's own (volume and fades), then getting quieter under the voice.
     const gain = ctx.createGain();
-    gain.gain.value = c.volume;
-    if (c.loop) {
-      // Music: quieter while the voice talks, and a fade at the end.
-      for (const [a, b] of voices) {
-        if (b <= from) continue;
-        const ta = at + Math.max(0, a - from);
-        const tb = at + Math.max(0, b - from);
-        gain.gain.setTargetAtTime(c.volume * DUCK, ta, 0.08);
-        gain.gain.setTargetAtTime(c.volume, tb, 0.25);
-      }
-      gain.gain.setTargetAtTime(0, at + Math.max(0, until - 1.2 - from), 0.4);
+    const duck = ctx.createGain();
+    if (c.fadeIn || c.fadeOut) {
+      const points = [c.start + (c.fadeIn ?? 0), until - (c.fadeOut ?? 0), until].filter((x) => x > from).sort((a, b) => a - b);
+      gain.gain.setValueAtTime(clipLevel(c, until, Math.max(from, c.start)), when(Math.max(from, c.start)));
+      for (const x of points) gain.gain.linearRampToValueAtTime(clipLevel(c, until, x), when(x));
+    } else gain.gain.value = c.volume;
+    const dips: (readonly [number, number, number])[] = [];
+    if (c.loop || c.bed) for (const [a, b] of voices) dips.push([a, b, DUCK]);
+    if (c.loop) for (const [a, b] of c.dips ?? []) dips.push([a, b, OWN_DUCK]);
+    dips.sort((x, y) => x[0] - y[0]);
+    for (const [a, b, k] of dips) {
+      if (b <= from) continue;
+      duck.gain.setTargetAtTime(k, when(a), 0.08);
+      duck.gain.setTargetAtTime(1, when(b), 0.25);
     }
-    src.connect(gain).connect(ctx.destination);
-    const startIn = Math.max(0, c.start - from);
-    const offset = Math.max(0, from - c.start);
-    const when = at + startIn;
+    // Music fades out at the end of its stretch.
+    if (c.loop) gain.gain.setTargetAtTime(0, when(Math.max(from, until - 1.2)), 0.4);
+    src.connect(gain).connect(duck).connect(ctx.destination);
+    const startAt = when(c.start);
+    const into = Math.max(0, from - c.start);
     if (c.loop) {
-      src.start(when, offset % buf.duration);
-      src.stop(at + (until - from));
-    } else src.start(when, offset, until - c.start - offset);
+      src.start(startAt, ((c.offset ?? 0) + into) % buf.duration);
+      src.stop(when(until));
+    } else src.start(startAt, (c.offset ?? 0) + into, until - c.start - into);
     out.push(src);
   }
   return out;

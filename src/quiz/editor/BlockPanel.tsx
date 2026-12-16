@@ -5,11 +5,13 @@
  */
 import { memo } from 'react';
 import { Fold, useFolds } from './Fold';
-import { isGame, isRound, newCard, rememberSting, STING_STYLES, type StingBlock, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
+import { isGame, isRound, newCard, rememberSting, STING_STYLES, type StingBlock, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type MediaBlock, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
 import { templateOf } from '../templates';
 import { GameCards } from './GameCards';
 import { QuestionCards } from './QuestionCards';
 import { move } from './util';
+import { Num, Toggle } from './controls';
+import { MediaSettings, OverlaysFold } from './MediaPanels';
 
 interface Props {
   p: QuizProject;
@@ -17,6 +19,10 @@ interface Props {
   index: number;
   /** Questions in the rounds before this block. */
   before: number;
+  /** Where the block is on the video (s). */
+  span?: { start: number; end: number };
+  /** Your own files that are not in this browser. */
+  missing: Set<string>;
   setBlock: (id: string, f: (b: Block) => Block) => void;
   onMove: (from: number, to: number) => void;
   onCopy: (id: string) => void;
@@ -28,12 +34,12 @@ interface Props {
 function settingsSum(b: Block): string {
   const bits: string[] = [];
   if (isRound(b)) bits.push(wordsFor('en').roundTitle(b.difficulty));
-  if (!b.voice) bits.push('no voice');
+  if (!b.voice && b.template !== 'media') bits.push('no voice');
   if (!b.music) bits.push('no music');
   return bits.join(' · ');
 }
 
-export const BlockPanel = memo(function BlockPanel({ p, block, index, before, setBlock, onMove, onCopy, onDelete, onFocusCard }: Props) {
+export const BlockPanel = memo(function BlockPanel({ p, block, index, before, span, missing, setBlock, onMove, onCopy, onDelete, onFocusCard }: Props) {
   const tpl = templateOf(block.template);
   const change = <B extends Block>(f: (b: B) => B) => setBlock(block.id, (b) => f(b as B));
   const folds = useFolds('block', 'content');
@@ -70,22 +76,26 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
           </label>
         )}
         <div className="bp-toggles">
-          <Toggle on={block.voice} label="Hosts read it aloud" onChange={(v) => change((b) => ({ ...b, voice: v }))} />
-          <Toggle on={block.music} label="Music" onChange={(v) => change((b) => ({ ...b, music: v }))} />
+          {block.template !== 'media' && <Toggle on={block.voice} label="Hosts read it aloud" onChange={(v) => change((b) => ({ ...b, voice: v }))} />}
+          <Toggle on={block.music} label={block.template === 'media' ? 'Background music under it' : 'Music'} onChange={(v) => change((b) => ({ ...b, music: v }))} />
         </div>
       </Fold>
 
-      <Fold title={isRound(block) ? 'Questions' : block.template === 'sting' ? 'Channel intro' : 'What the hosts say'} summary={isRound(block) ? `${block.cards.length} ${block.cards.length === 1 ? "question" : "questions"}` : undefined} testid="block-content" {...folds.fold('content')}>
-        {block.template === 'gk4' ? (
+      <Fold title={block.template === 'media' ? 'Your video or picture' : isRound(block) ? 'Questions' : block.template === 'sting' ? 'Channel intro' : 'What the hosts say'} summary={isRound(block) ? `${block.cards.length} ${block.cards.length === 1 ? "question" : "questions"}` : block.template === 'media' ? block.name || 'No file yet' : undefined} testid="block-content" {...folds.fold('content')}>
+        {block.template === 'media' ? (
+          <MediaSettings block={block} change={(f) => change<MediaBlock>(f)} missing={missing} />
+        ) : block.template === 'gk4' ? (
           <QuestionCards block={block} before={before} change={change} onFocusCard={onFocusCard} />
         ) : isGame(block) && tpl.game ? (
           <GameCards block={block} spec={tpl.game} before={before} change={(f) => change<GameBlock>(f)} onFocusCard={onFocusCard} />
         ) : isRound(block) ? null : block.template === 'sting' ? (
           <StingSettings block={block} change={(f) => change<StingBlock>(f)} />
         ) : (
-          <Lines lines={block.lines} change={(f) => change<IntroBlock | OutroBlock>((b) => ({ ...b, lines: f(b.lines) }))} />
+          <Lines lines={(block as IntroBlock | OutroBlock).lines} change={(f) => change<IntroBlock | OutroBlock>((b) => ({ ...b, lines: f(b.lines) }))} />
         )}
       </Fold>
+
+      <OverlaysFold block={block} span={span} change={(f) => setBlock(block.id, f)} missing={missing} fold={folds.fold('overlays')} />
     </div>
   );
 });
@@ -111,36 +121,6 @@ function StingSettings({ block, change }: { block: StingBlock; change: (f: (b: S
         ))}
       </div>
       <p className="qz-muted">Every new video starts with this. Delete the block to leave it out.</p>
-    </div>
-  );
-}
-
-function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" className={`toggle${on ? ' on' : ''}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-      <span className="toggle-knob" />
-      {label}
-    </button>
-  );
-}
-
-function Num({ label, value, min, max, step, unit, onChange, testid }: { label: string; value: number; min: number; max: number; step: number; unit: string; onChange: (v: number) => void; testid?: string }) {
-  const set = (v: number) => onChange(Math.round(Math.max(min, Math.min(max, v)) * 10) / 10);
-  return (
-    <div className="num" data-testid={testid}>
-      <span>{label}</span>
-      <div className="num-box">
-        <button type="button" className="btn icon" onClick={() => set(value - step)} disabled={value <= min}>
-          −
-        </button>
-        <b>
-          {value}
-          {unit}
-        </b>
-        <button type="button" className="btn icon" onClick={() => set(value + step)} disabled={value >= max}>
-          +
-        </button>
-      </div>
     </div>
   );
 }
