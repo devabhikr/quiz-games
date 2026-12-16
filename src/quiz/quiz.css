@@ -1770,3 +1770,94 @@ select {
   font-weight: 700;
   opacity: 0.8;
 }
+
+/* ------------------------------------------------------------ JSON video */
+.js h3.js-h {
+  margin: 16px 0 6px;
+  font-size: 15px;
+}
+.js-tools {
+  margin-bottom: 4px;
+}
+.js-text {
+  width: 100%;
+  min-height: 180px;
+  box-sizing: border-box;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  background: var(--bg, #111);
+  color: inherit;
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+  resize: vertical;
+}
+.js-check {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.js-check p {
+  margin: 0;
+}
+.js-err {
+  color: #ff8a8a;
+}
+.js-names {
+  white-space: pre-wrap;
+  font-size: 12px;
+  user-select: all;
+}
+.js-msg {
+  margin-top: 8px;
+}
+.pics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+.pics-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pics-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.pics-row code {
+  user-select: all;
+}
+.pics-row.missing {
+  background: rgba(255, 210, 63, 0.16);
+  border: 1px solid rgba(255, 210, 63, 0.55);
+}
+.pics-row.missing em {
+  color: #ffd23f;
+  font-style: normal;
+}
+.pics-row.found em {
+  color: var(--ok);
+  font-style: normal;
+}
+.pics-warn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(255, 210, 63, 0.16);
+  border: 1px solid rgba(255, 210, 63, 0.6);
+  color: #ffe58a;
+  font-size: 13px;
+}
