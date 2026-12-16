@@ -298,12 +298,20 @@ export interface HostPlace {
   jump?: number;
 }
 
+/** Where each host was last drawn in this frame (its middle), so an effect can play on it. */
+export const hostSpots: Partial<Record<Speaker, { x: number; y: number; size: number }>> = {};
+export function forgetHostSpots() {
+  delete hostSpots.zubo;
+  delete hostSpots.dinko;
+}
+
 /** Draws the hosts (when they are on). Each talks when its own voice line plays. */
 export function drawHosts(f: Frame, places: Partial<Record<Speaker, HostPlace>>) {
   if (!f.p.hosts.on) return;
   for (const who of ['dinko', 'zubo'] as Speaker[]) {
     const at = places[who];
     if (!at) continue;
+    hostSpots[who] = { x: at.x + at.size / 2, y: at.y + at.size / 2, size: at.size };
     const art = f.p.hosts[who];
     drawMascot(f.c, f.a.hosts[who], { shoulder: art.shoulder ?? DEFAULT_SHOULDER[who] }, at.x, at.y, at.size, {
       t: f.t + (who === 'dinko' ? 0.7 : 0),

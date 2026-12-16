@@ -45,6 +45,15 @@ describe('side panel sections', () => {
     expect(html).not.toContain('Bubbles');
   });
 
+  it('has a Pixel effects section, off by default, with a way to try them', () => {
+    expect(style()).toMatch(/Pixel effects<\/span><span class="fold-sum">Off/);
+    store.set('quiz-games-open-style', 'effects');
+    const html = style();
+    expect(html).toContain('Try pixel effects');
+    expect(html).toContain('Dinko was wrong');
+    expect(html).toContain('Puff of smoke');
+  });
+
   it('a closed section still says what is picked', () => {
     const html = style();
     expect(html).toMatch(/Sounds<\/span><span class="fold-sum">Game&#x27;s own/);

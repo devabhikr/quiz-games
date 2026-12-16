@@ -17,6 +17,7 @@ import { FONTS } from '../look/fonts';
 import { ENTRANCES, TEXT_ANIMS } from '../look/motion';
 import { LOOK_PRESETS, loadMyLooks, QUICK_STYLES, saveMyLooks, type MyLook } from '../look/presets';
 import { EFFECTS } from '../look/sounds';
+import { effectName, FX_SLOTS, FX_SUGGESTED, PIXEL_EFFECTS, type FxSlot } from '../look/effects';
 import { TIMERS, type TimerState } from '../look/timers';
 import { cleanStyle, mergeLooks, ROLES, SOUND_SLOTS, type ElementStyle, type Look, type Role } from '../look/types';
 import { QuizPlayer } from '../sound';
@@ -199,6 +200,14 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
     top.setOpen('part');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r]);
+  const fxOn = FX_SLOTS.filter((x) => shown.effects?.[x.id]).length;
+  const setFx = (slot: FxSlot, v: string | undefined) =>
+    set((l) => {
+      const effects = { ...l.effects };
+      if (v === undefined) delete effects[slot];
+      else effects[slot] = v;
+      return { ...l, effects: Object.keys(effects).length ? effects : undefined };
+    });
   const changedSounds = SOUND_SLOTS.filter((x) => shown.sounds?.[x.id] !== undefined).length;
   const sceneSum = [block?.template === 'gk4' ? GK_LAYOUTS.find((l) => l.id === shown.layout)?.name ?? GK_LAYOUTS[0].name : '', CARDS.find((c) => c.id === shown.card)?.name ?? "Game's own card"].filter(Boolean).join(' · ');
   const wholeSum = [FONTS.find((x) => x.id === own.font)?.name, BOXES.find((x) => x.id === own.box)?.name].filter(Boolean).join(' · ') || "Game's own";
@@ -499,6 +508,41 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
               </div>
             );
           })}
+        </div>
+      </Fold>
+      <Fold title="Pixel effects" summary={fxOn ? `${fxOn} on` : 'Off'} testid="fold-effects" {...top.fold('effects')}>
+        <small className="qz-muted">Pixel-art confetti, fireworks and more, played on the game&apos;s own moments. They show in the preview, in Shorts and in the export.</small>
+        <div className="sp-sounds">
+          {FX_SLOTS.map((s) => {
+            const v = own.effects?.[s.id];
+            return (
+              <div key={s.id} className="sp-sound">
+                <span>{s.name}</span>
+                <select
+                  aria-label={`Pixel effect for ${s.name}`}
+                  data-testid={`fx-${s.id}`}
+                  value={v === undefined ? '*' : v}
+                  onChange={(e) => setFx(s.id, e.target.value === '*' ? undefined : e.target.value)}
+                >
+                  <option value="*">{at === 'block' && p.look.effects?.[s.id] ? `Same as the video (${effectName(p.look.effects[s.id]!)})` : 'None'}</option>
+                  {at === 'block' && p.look.effects?.[s.id] && <option value="">None</option>}
+                  {PIXEL_EFFECTS.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })}
+        </div>
+        <div className="qz-row">
+          <button type="button" className="btn" data-testid="fx-try" onClick={() => set((l) => ({ ...l, effects: { ...FX_SUGGESTED } }))}>
+            Try pixel effects
+          </button>
+          <button type="button" className="btn" data-testid="fx-off" disabled={!fxOn} onClick={() => set((l) => ({ ...l, effects: at === 'block' ? Object.fromEntries(FX_SLOTS.map((x) => [x.id, ''])) : undefined }))}>
+            Turn all off
+          </button>
         </div>
       </Fold>
       {index < 0 && !block && <p className="qz-muted sp-foot">Pick a block on the timeline to style just that block.</p>}

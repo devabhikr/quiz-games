@@ -1,3 +1,4 @@
+import type { FxCue } from '../look/effects';
 /**
  * What a template is. A template is one kind of block on the timeline (the
  * intro, a game round, the ending). It turns the block's content and settings
@@ -74,6 +75,8 @@ export interface QuizTimeline {
   spans: { start: number; end: number }[];
   /** Questions in the whole video. */
   count: number;
+  /** Pixel effects to play (from the Style library), each with when it starts. */
+  effects?: FxCue[];
 }
 
 /** What a template gets while it builds its block. */

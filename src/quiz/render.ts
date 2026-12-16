@@ -9,6 +9,8 @@
  * A Short (p.format 'short') is drawn on a 1080 × 1920 page instead, with each
  * template's tall layout.
  */
+import { forgetHostSpots } from './draw/hosts';
+import { drawEffects } from './look/effects';
 import { isShort, type QuizProject } from './model';
 import { clamp01, easeInOut, easeOutCubic, H, rand, setPage, W, type Assets, type Ctx } from './draw/kit';
 import { templateOf } from './templates';
@@ -78,6 +80,16 @@ export const transitionKind = (tl: QuizTimeline, i: number): 'slide' | 'splash' 
 export function drawFrame(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, t: number, scale: number, scratch?: () => [HTMLCanvasElement, HTMLCanvasElement], hits?: Hit[]) {
   // A Short is drawn on the tall page, with each template's tall layout.
   setPage(isShort(p));
+  forgetHostSpots();
+  drawPicture(c, p, tl, a, t, scale, scratch, hits);
+  // Pixel effects go on top of everything (also over a change of scene).
+  if (tl.effects?.length) {
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    drawEffects(c, tl.effects, t, a.makeCanvas);
+  }
+}
+
+function drawPicture(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, t: number, scale: number, scratch?: () => [HTMLCanvasElement, HTMLCanvasElement], hits?: Hit[]) {
   c.setTransform(scale, 0, 0, scale, 0, 0);
   if (!tl.scenes.length) {
     c.fillStyle = '#222';
