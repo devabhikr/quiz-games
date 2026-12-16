@@ -43,6 +43,8 @@ The **Style** tab (next to Content) changes how a video looks without touching i
 - **Sounds**: swap or silence each game sound (whoosh, pop, tick, right, wrong…) from the sound gallery. Every sound is made in code for this app, or is our own music made from CC0 (public domain) recordings; the gallery says which.
 - The fonts are Google Fonts under the SIL Open Font License, loaded from Google Fonts; videos wait for them before exporting.
 
+The side panel's sections (Presets, Scene templates, Part, Whole block, Sounds; and Settings and Questions on the Content tab) fold away: tap a header to open it. One opens at a time, the closed ones say what is picked, and the panel remembers which one you had open. On a tall screen the timeline sits right under the preview.
+
 The game template still owns the timing: a part's style only says how it looks and how it comes in.
 
 ### Scene and voice tracks
