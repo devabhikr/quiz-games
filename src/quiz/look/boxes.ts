@@ -231,6 +231,158 @@ export const BOXES: BoxStyle[] = [
       c.fill();
     },
   },
+  {
+    id: 'candy',
+    name: 'Candy stripes',
+    draw(c, x, y, w, h, o) {
+      rr(c, x, y + o.depth * 0.7, w, h, o.r);
+      c.fillStyle = darken(o.fill, 0.35);
+      c.fill();
+      c.save();
+      rr(c, x, y, w, h, o.r);
+      c.fillStyle = o.fill;
+      c.fill();
+      c.clip();
+      const step = Math.max(28, Math.min(w, h) * 0.32);
+      c.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let i = -h; i < w + h; i += step * 2) {
+        c.beginPath();
+        c.moveTo(x + i, y + h);
+        c.lineTo(x + i + step, y + h);
+        c.lineTo(x + i + step + h, y);
+        c.lineTo(x + i + h, y);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    },
+  },
+  {
+    id: 'wood',
+    name: 'Wooden sign',
+    draw(c, x, y, w, h, o) {
+      const f = Math.max(8, Math.min(14, h * 0.1));
+      rr(c, x - f, y - f + 8, w + f * 2, h + f * 2, o.r + f / 2);
+      c.fillStyle = '#5b3416';
+      c.fill();
+      const g = c.createLinearGradient(0, y - f, 0, y + h + f);
+      g.addColorStop(0, '#b87333');
+      g.addColorStop(1, '#8a5224');
+      rr(c, x - f, y - f, w + f * 2, h + f * 2, o.r + f / 2);
+      c.fillStyle = g;
+      c.fill();
+      rr(c, x, y, w, h, o.r);
+      c.fillStyle = o.fill;
+      c.fill();
+      c.fillStyle = '#e8c27a';
+      for (const nx of [x - f / 2, x + w + f / 2]) {
+        c.beginPath();
+        c.arc(nx, y + h / 2, f * 0.28, 0, Math.PI * 2);
+        c.fill();
+      }
+    },
+  },
+  {
+    id: 'gummy',
+    name: 'Jelly',
+    draw(c, x, y, w, h, o) {
+      c.save();
+      c.shadowColor = darken(o.fill, 0.3);
+      c.shadowBlur = 20;
+      c.shadowOffsetY = 8;
+      rr(c, x, y, w, h, Math.max(o.r, h * 0.3));
+      const g = c.createRadialGradient(x + w * 0.35, y + h * 0.3, 4, x + w / 2, y + h / 2, Math.max(w, h) * 0.75);
+      g.addColorStop(0, lighten(o.fill, 0.45));
+      g.addColorStop(0.6, o.fill);
+      g.addColorStop(1, darken(o.fill, 0.25));
+      c.fillStyle = g;
+      c.fill();
+      c.restore();
+      c.beginPath();
+      c.ellipse(x + w * 0.28, y + h * 0.26, w * 0.16, h * 0.1, -0.25, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.fill();
+    },
+  },
+  {
+    id: 'stitched',
+    name: 'Stitched patch',
+    draw(c, x, y, w, h, o) {
+      rr(c, x, y + 6, w, h, o.r);
+      c.fillStyle = 'rgba(0,0,0,0.2)';
+      c.fill();
+      rr(c, x, y, w, h, o.r);
+      c.fillStyle = o.fill;
+      c.fill();
+      const i = Math.max(8, Math.min(16, h * 0.1));
+      c.save();
+      rr(c, x + i, y + i, w - i * 2, h - i * 2, Math.max(4, o.r - i));
+      c.setLineDash([14, 10]);
+      c.lineWidth = 4;
+      c.strokeStyle = 'rgba(255,255,255,0.85)';
+      c.stroke();
+      c.restore();
+    },
+  },
+  {
+    id: 'pixel',
+    name: 'Pixel game',
+    draw(c, x, y, w, h, o) {
+      const p = Math.max(6, Math.min(14, h * 0.08));
+      // A box with stepped corners, like an old video game.
+      const steps = (bx: number, by: number, bw: number, bh: number, col: string) => {
+        c.fillStyle = col;
+        c.fillRect(bx + p * 2, by, bw - p * 4, bh);
+        c.fillRect(bx + p, by + p, bw - p * 2, bh - p * 2);
+        c.fillRect(bx, by + p * 2, bw, bh - p * 4);
+      };
+      steps(x, y + p, w, h, darken(INK, 0.2));
+      steps(x, y, w, h, INK);
+      steps(x + p, y + p, w - p * 2, h - p * 2, o.fill);
+      c.fillStyle = 'rgba(255,255,255,0.35)';
+      c.fillRect(x + p * 3, y + p * 2, w - p * 6, p);
+    },
+  },
+  {
+    id: 'ticket',
+    name: 'Ticket',
+    draw(c, x, y, w, h, o) {
+      const n = Math.min(h * 0.22, 30);
+      const path = (dy: number) => {
+        const r = Math.min(o.r, h * 0.2);
+        c.beginPath();
+        c.moveTo(x + r, y + dy);
+        c.lineTo(x + w - r, y + dy);
+        c.arcTo(x + w, y + dy, x + w, y + r + dy, r);
+        c.lineTo(x + w, y + h / 2 - n + dy);
+        c.arc(x + w, y + h / 2 + dy, n, -Math.PI / 2, Math.PI / 2, true);
+        c.lineTo(x + w, y + h - r + dy);
+        c.arcTo(x + w, y + h + dy, x + w - r, y + h + dy, r);
+        c.lineTo(x + r, y + h + dy);
+        c.arcTo(x, y + h + dy, x, y + h - r + dy, r);
+        c.lineTo(x, y + h / 2 + n + dy);
+        c.arc(x, y + h / 2 + dy, n, Math.PI / 2, -Math.PI / 2, true);
+        c.lineTo(x, y + r + dy);
+        c.arcTo(x, y + dy, x + r, y + dy, r);
+        c.closePath();
+      };
+      path(o.depth * 0.6);
+      c.fillStyle = darken(o.fill, 0.35);
+      c.fill();
+      path(0);
+      c.fillStyle = o.fill;
+      c.fill();
+      c.save();
+      c.setLineDash([10, 9]);
+      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(255,255,255,0.6)';
+      c.beginPath();
+      c.moveTo(x + n * 1.6, y + 8);
+      c.lineTo(x + n * 1.6, y + h - 8);
+      c.stroke();
+      c.restore();
+    },
+  },
 ];
 
 export const boxStyle = (id: string | undefined) => (id ? BOXES.find((b) => b.id === id) : undefined);

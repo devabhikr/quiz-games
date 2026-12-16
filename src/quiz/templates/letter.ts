@@ -203,7 +203,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
         textBlock(c, ft.lines, ft.size, x + s.w / 2, s.y + s.h * 0.45, '#ffffff', INK, 900);
       });
     }
-    if (img) labelPill(c, it.text || '?', x + s.w / 2, s.y + s.h + 8, prog(reveal, 0.45 + i * 0.25, 0.4), { fill: INK, ink: '#ffffff', size: ans.length > 2 ? 38 : 50, maxW: s.w });
+    if (img) labelPill(c, it.text || '?', x + s.w / 2, s.y + s.h + 8, prog(reveal, 0.45 + i * 0.25, 0.4), { fill: INK, ink: '#ffffff', size: ans.length > 2 ? 38 : 50, maxW: s.w, right: reveal - (0.45 + i * 0.25) });
   });
   confetti(c, W / 2, tall ? 800 : 500, reveal - 0.3, d.n * 83);
   c.restore();

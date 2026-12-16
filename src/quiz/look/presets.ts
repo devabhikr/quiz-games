@@ -174,6 +174,62 @@ export const LOOK_PRESETS: LookPreset[] = [
       sounds: { appear: 'sfx:click' },
     },
   },
+  {
+    id: 'floaty',
+    name: 'Floaty jelly',
+    swatch: ['#7bdff2', '#b2f7ef', '#f694c1'],
+    look: {
+      bg: { kind: 'bubbles', colours: ['#7bdff2', '#b2f7ef'] },
+      font: 'fredoka',
+      box: 'gummy',
+      timer: 'ring',
+      card: 'clouds',
+      change: { block: 'bubbles', question: 'zoom' },
+      el: {
+        question: { fill: '#ffffff', ink: '#1d2b53', enter: 'jelly', move: 'float', text: 'words' },
+        option: { palette: ['#f694c1', '#7bdff2', '#ffd23f', '#9b5de5'], enter: 'jelly', move: 'float', cheer: 'jelly' },
+        picture: { move: 'sway' },
+        badge: { fill: '#ffffff', ink: '#1d2b53', move: 'breathe' },
+      },
+      sounds: { appear: 'sfx:boing', right: 'sfx:chime' },
+    },
+  },
+  {
+    id: 'arcade',
+    name: 'Arcade',
+    swatch: ['#1b1b3a', '#ffd23f', '#22c55e'],
+    look: {
+      bg: { kind: 'space', colours: ['#1b1b3a', '#3a0ca3'] },
+      font: 'lilita',
+      box: 'pixel',
+      timer: 'blocks',
+      change: { block: 'blinds', question: 'push-up' },
+      el: {
+        question: { fill: '#ffd23f', ink: '#1d2b53', enter: 'unfold', text: 'typewriter' },
+        option: { palette: ['#22c55e', '#4cc9f0', '#ff4e6a', '#ffd23f'], enter: 'drop', move: 'hop', cheer: 'jump' },
+        badge: { fill: '#ffd23f', ink: '#1d2b53' },
+      },
+      sounds: { appear: 'sfx:click', right: 'sfx:yes', wrong: 'sfx:buzzer' },
+    },
+  },
+  {
+    id: 'camp',
+    name: 'Camp sign',
+    swatch: ['#8ac926', '#b87333', '#fff1c1'],
+    look: {
+      bg: { kind: 'hills', colours: ['#bde0fe', '#8ac926'] },
+      font: 'chewy',
+      box: 'wood',
+      card: 'stage',
+      change: { block: 'curtain', question: 'flip' },
+      el: {
+        question: { fill: '#fff1c1', ink: '#5b3416', enter: 'swing', move: 'sway' },
+        option: { palette: ['#f4a261', '#8ac926', '#4cc9f0', '#ff6b8b'], enter: 'swing', cheer: 'wiggle' },
+        badge: { fill: '#fff1c1', ink: '#5b3416' },
+      },
+      sounds: { appear: 'sfx:pop', right: 'sfx:tada' },
+    },
+  },
 ];
 
 /** Quick styles for one part: a box, font, colours and animation that already match. */
@@ -190,6 +246,8 @@ export const QUICK_STYLES: Partial<Record<Role, QuickStyle[]>> = {
     { name: 'Ribbon', style: { box: 'ribbon', fill: '#ff4e6a', ink: '#ffffff', font: 'titan', enter: 'slide-left' } },
     { name: 'Cloud', style: { box: 'cloud', fill: '#ffffff', ink: '#023e8a', font: 'bubblegum', enter: 'drop', text: 'wave' } },
     { name: 'Glossy', style: { box: 'glossy', fill: '#9b5de5', ink: '#ffffff', font: 'sniglet', enter: 'bounce', text: 'pulse' } },
+    { name: 'Stitched', style: { box: 'stitched', fill: '#ff8fab', ink: '#ffffff', font: 'patrick', enter: 'unfold', move: 'breathe' } },
+    { name: 'Wood sign', style: { box: 'wood', fill: '#fff1c1', ink: '#5b3416', font: 'chewy', enter: 'swing', move: 'sway' } },
   ],
   option: [
     { name: 'Candy', style: { box: 'glossy', palette: ['#ff5d8f', '#9b5de5', '#00bbf9', '#f15bb5'], font: 'fredoka', enter: 'pop' } },
@@ -198,6 +256,10 @@ export const QUICK_STYLES: Partial<Record<Role, QuickStyle[]>> = {
     { name: 'Neon', style: { box: 'neon', palette: ['#f15bb5', '#00f5d4', '#fee440', '#9b5de5'], font: 'lilita', enter: 'slide-left' } },
     { name: 'Stickers', style: { box: 'sticker', palette: ['#ff6b8b', '#ffd23f', '#22c55e', '#4cc9f0'], font: 'sniglet', enter: 'flip' } },
     { name: 'Blocks', style: { box: 'block', palette: ['#e76f51', '#2a9d8f', '#e9c46a', '#264653'], font: 'titan', enter: 'bounce' } },
+    { name: 'Floating jelly', style: { box: 'gummy', palette: ['#f694c1', '#7bdff2', '#ffd23f', '#9b5de5'], font: 'fredoka', enter: 'jelly', move: 'float', cheer: 'jelly' } },
+    { name: 'Candy stripes', style: { box: 'candy', palette: ['#ff5d8f', '#00bbf9', '#22c55e', '#ff9f1c'], font: 'chewy', enter: 'roll', move: 'drift', cheer: 'wiggle' } },
+    { name: 'Tickets', style: { box: 'ticket', palette: ['#ff6b8b', '#4cc9f0', '#ffd23f', '#22c55e'], font: 'titan', enter: 'swing', cheer: 'grow' } },
+    { name: 'Pixel', style: { box: 'pixel', palette: ['#22c55e', '#4cc9f0', '#ff4e6a', '#ffd23f'], font: 'lilita', enter: 'drop', move: 'hop', cheer: 'jump' } },
   ],
   badge: [
     { name: 'White pill', style: { box: 'pill', fill: '#ffffff', ink: '#1d2b53' } },

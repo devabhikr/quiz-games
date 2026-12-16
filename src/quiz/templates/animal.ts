@@ -314,7 +314,7 @@ function mystery(f: Frame, d: GameQuestion, img: Img | undefined) {
     c.restore();
   });
   // The name drops onto the frame.
-  if (img) labelPill(c, d.card.answer, cx, F.y + F.h + 8, prog(reveal, 0.25, 0.45), { fill: '#ffd23f', size: 64, maxW: 640 });
+  if (img) labelPill(c, d.card.answer, cx, F.y + F.h + 8, prog(reveal, 0.25, 0.45), { fill: '#ffd23f', size: 64, maxW: 640, right: reveal - 0.25 });
 }
 
 function clueCards(f: Frame, d: GameQuestion) {

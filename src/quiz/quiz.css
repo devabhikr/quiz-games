@@ -1762,3 +1762,11 @@ select {
 .hp-block.on {
   border-color: var(--accent);
 }
+
+.sp-label {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.8;
+}

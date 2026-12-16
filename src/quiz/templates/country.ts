@@ -171,6 +171,8 @@ function tileRow(c: Ctx, tiles: CountryTile[], round: Round, cy: number, scale: 
       }
     });
     }),
+    undefined,
+    reveal >= 0 ? reveal : undefined,
   );
 }
 

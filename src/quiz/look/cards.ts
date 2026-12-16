@@ -18,6 +18,8 @@ export const CARDS: CardStyle[] = [
   { id: 'banner', name: 'Ribbon banner' },
   { id: 'stars', name: 'Starry night' },
   { id: 'split', name: 'Two colours' },
+  { id: 'clouds', name: 'Sky and clouds' },
+  { id: 'stage', name: 'Stage curtains' },
 ];
 
 export const cardStyle = (id: string | undefined) => (id ? CARDS.find((c) => c.id === id) : undefined);
@@ -59,6 +61,52 @@ function backdrop(c: Ctx, id: string, d: TitleCard) {
   const [c1, c2] = d.colours;
   if (id === 'stars') {
     backgroundStyle('space')?.draw(c, d.lt, ['#0b1340', '#2a1b5e']);
+    return;
+  }
+  if (id === 'clouds') {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#5ec8ff');
+    g.addColorStop(1, '#c9f0ff');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    const r = rand(11);
+    c.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 8; i++) {
+      const s = 0.6 + r() * 0.9;
+      const speed = 20 + r() * 40;
+      const x = ((r() * (W + 600) + d.lt * speed) % (W + 600)) - 300;
+      const y = r() * H;
+      for (const [dx, dy, rad] of [[0, 0, 70], [70, -30, 90], [150, 0, 70], [75, 20, 80]]) {
+        c.beginPath();
+        c.arc(x + dx * s, y + dy * s, rad * s, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    return;
+  }
+  if (id === 'stage') {
+    c.fillStyle = '#2b1238';
+    c.fillRect(0, 0, W, H);
+    // A spotlight on the middle.
+    const g = c.createRadialGradient(W / 2, H * 0.48, 40, W / 2, H * 0.48, W * 0.42);
+    g.addColorStop(0, 'rgba(255,240,180,0.55)');
+    g.addColorStop(1, 'rgba(255,240,180,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    // Curtains on both sides, opening a little as the card comes in.
+    const open = easeOutBack(prog(d.lt, 0, 0.8));
+    for (const side of [0, 1]) {
+      const w = W * (0.5 - 0.32 * open);
+      const x0 = side ? W - w : 0;
+      c.fillStyle = '#c1121f';
+      c.fillRect(x0, 0, w, H);
+      c.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let x = x0 + 30; x < x0 + w; x += 70) c.fillRect(x, 0, 20, H);
+    }
+    c.fillStyle = '#9d0208';
+    c.fillRect(0, 0, W, 70);
+    c.fillStyle = '#ffd23f';
+    c.fillRect(0, 64, W, 10);
     return;
   }
   if (id === 'split') {

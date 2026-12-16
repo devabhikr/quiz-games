@@ -22,7 +22,7 @@ import { builtinHosts } from './draw/hosts';
 import { fakeCanvas, fakeCtx } from './testing/fakeCanvas';
 const assets = { images: new Map(), hosts: builtinHosts(fakeCanvas, 0.5), makeCanvas: fakeCanvas } as never;
 
-const GAMES: TemplateId[] = ['gk4', 'tf', 'animal', 'emoji', 'avb', 'odd', 'letter', 'country'];
+const GAMES: TemplateId[] = ['gk4', 'tf', 'animal', 'emoji', 'avb', 'odd', 'letter', 'country', 'shadow', 'count', 'pattern', 'mix'];
 
 describe('style library', () => {
   it('has several real choices in every section, each with a unique id', () => {

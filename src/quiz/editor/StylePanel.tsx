@@ -14,7 +14,8 @@ import { BACKGROUNDS, backgroundStyle } from '../look/backgrounds';
 import { BOXES } from '../look/boxes';
 import { CARDS } from '../look/cards';
 import { FONTS } from '../look/fonts';
-import { ENTRANCES, TEXT_ANIMS } from '../look/motion';
+import { CHEERS, ENTRANCES, MOVES, TEXT_ANIMS } from '../look/motion';
+import { TRANSITIONS } from '../look/transitions';
 import { LOOK_PRESETS, loadMyLooks, QUICK_STYLES, saveMyLooks, type MyLook } from '../look/presets';
 import { EFFECTS } from '../look/sounds';
 import { effectName, FX_SLOTS, FX_SUGGESTED, FX_TUNE_LIMITS, fxLive, PIXEL_EFFECTS, type FxSlot, type FxTune } from '../look/effects';
@@ -227,6 +228,13 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
       delete all[slot];
       return { ...l, fxTune: Object.keys(all).length ? all : undefined };
     });
+  const setChange = (k: 'block' | 'question', v: string | undefined) =>
+    set((l) => {
+      const ch = { ...l.change, [k]: v };
+      if (v === undefined) delete ch[k];
+      return { ...l, change: Object.keys(ch).length ? ch : undefined };
+    });
+  const changeSum = [TRANSITIONS.find((x) => x.id === shown.change?.block)?.name ?? 'Paint splash', TRANSITIONS.find((x) => x.id === shown.change?.question)?.name ?? 'Slide'].join(' · ');
   const changedSounds = SOUND_SLOTS.filter((x) => shown.sounds?.[x.id] !== undefined).length;
   const sceneSum = [block?.template === 'gk4' ? GK_LAYOUTS.find((l) => l.id === shown.layout)?.name ?? GK_LAYOUTS[0].name : '', CARDS.find((c) => c.id === shown.card)?.name ?? "Game's own card"].filter(Boolean).join(' · ');
   const wholeSum = [FONTS.find((x) => x.id === own.font)?.name, BOXES.find((x) => x.id === own.box)?.name].filter(Boolean).join(' · ') || "Game's own";
@@ -334,6 +342,13 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
           <small className="qz-muted">The game sets the timing; these change where things sit and how the round card looks. Easy, Medium and Hard rounds can each have their own.</small>
         </Fold>
       )}
+
+      <Fold title="Changes between scenes" summary={changeSum} testid="fold-changes" {...top.fold('changes')}>
+        <h4>Into a new block (intro, round card, ending)</h4>
+        <Chips label="Into a new block" items={TRANSITIONS.filter((x) => x.id !== 'splash')} value={shown.change?.block} own="Paint splash" onPick={(v) => setChange('block', v === 'splash' ? undefined : v)} />
+        <h4>Between the questions of a round</h4>
+        <Chips label="Between questions" items={TRANSITIONS.filter((x) => x.id !== 'slide')} value={shown.change?.question} own="Slide" onPick={(v) => setChange('question', v === 'slide' ? undefined : v)} />
+      </Fold>
 
       <Fold title="Part" summary={roleInfo.name} testid="fold-part" {...top.fold('part')}>
         <div className="sp-roles" role="tablist" aria-label="Part">
@@ -456,8 +471,17 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
 
       {r !== 'background' && (
         <>
-        <Fold title="How it comes in" summary={ENTRANCES.find((x) => x.id === el.enter)?.name ?? "Game's own"} {...subFold('enter')}>
+        <Fold title="Animation" summary={[ENTRANCES.find((x) => x.id === el.enter)?.name, MOVES.find((x) => x.id === el.move)?.name, CHEERS.find((x) => x.id === el.cheer)?.name].filter(Boolean).join(' · ') || "Game's own"} {...subFold('enter')}>
+          <span className="sp-label">How it comes in</span>
           <Chips label="Entrance" items={ENTRANCES} value={el.enter} onPick={(v) => setEl({ enter: v })} />
+          <span className="sp-label">Once it is in</span>
+          <Chips label="Keeps moving" items={MOVES} value={el.move} own="Still" onPick={(v) => setEl({ move: v })} />
+          {r === 'option' && (
+            <>
+              <span className="sp-label">The right answer at the reveal</span>
+              <Chips label="Right answer" items={CHEERS} value={el.cheer} onPick={(v) => setEl({ cheer: v })} />
+            </>
+          )}
         </Fold>
         <Fold title="Place and size" summary={el.dx || el.dy || (el.scale ?? 1) !== 1 ? 'Moved' : 'In its place'} {...subFold('place')}>
           <Slider label="Left / right" value={el.dx ?? 0} min={-600} max={600} step={5} unit=" px" onChange={(v) => setEl({ dx: v })} />
