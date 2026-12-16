@@ -9,8 +9,8 @@
  * Without a picture the statement sits big in the white card instead.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
-import { capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, topTitle, type GameQuestion } from './roundKit';
+import { bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, isTall, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
+import { capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, TALL, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
 const WORDS: Record<QuizLang, { title: string; t: string; f: string; ask: string; yes: string; no: string; gt: string; gf: string }> = {
@@ -44,6 +44,10 @@ const CHECK: [string, string] = ['#1fbf75', '#17a865'];
 
 /** Where the card and the two buttons go. */
 export function tfLayout(picture: boolean) {
+  if (isTall())
+    return picture
+      ? { card: { x: 140, y: 450, w: 800, h: 540 }, buttons: [{ x: 70, y: 1090, w: 450, h: 150 }, { x: 560, y: 1090, w: 450, h: 150 }] }
+      : { card: { x: 60, y: 430, w: 960, h: 560 }, buttons: [{ x: 70, y: 1080, w: 450, h: 160 }, { x: 560, y: 1080, w: 450, h: 160 }] };
   return picture
     ? { card: { x: 640, y: 250, w: 640, h: 440 }, buttons: [{ x: 540, y: 755, w: 400, h: 120 }, { x: 980, y: 755, w: 400, h: 120 }] }
     : { card: { x: 420, y: 250, w: 1080, h: 420 }, buttons: [{ x: 540, y: 735, w: 400, h: 140 }, { x: 980, y: 735, w: 400, h: 140 }] };
@@ -93,9 +97,10 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   // When the explanation slides in, everything moves up to make room.
   const ex = tm.explain !== null && d.explanation ? easeOutCubic(prog(lt, tm.explain - 0.2, 0.45)) : 0;
   numberStar(c, d.n, prog(lt, tm.card, 0.4));
-  topTitle(c, img ? d.card.prompt : w.ask, img ? 120 : 110, Math.min(prog(lt, tm.card, 0.45), 1 - ex), { maxW: 1460, size: img ? 64 : 86 });
+  const tall = isTall();
+  topTitle(c, img ? d.card.prompt : w.ask, tall ? TALL.title : img ? 120 : 110, Math.min(prog(lt, tm.card, 0.45), 1 - ex), { maxW: 1460, size: img ? 64 : 86, lines: tall ? 3 : 2 });
   c.save();
-  c.translate(0, -ex * (img ? 110 : 150));
+  c.translate(0, -ex * (tall ? 260 : img ? 110 : 150));
 
   // The card: the picture, or the statement in big letters.
   const reveal = lt - tm.reveal;

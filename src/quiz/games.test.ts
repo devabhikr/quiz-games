@@ -122,10 +122,25 @@ describe('Emoji word', () => {
     const { emojiSpec } = await import('./templates/emoji');
     const { cards, problems } = parseGameList('🧊 🍦 - Ice cream\n⭐ 🐟 | Starfish | It can grow back an arm.', emojiSpec);
     expect(problems).toEqual([]);
-    expect(cards.map((c) => [c.prompt, c.answer, c.explanation])).toEqual([
+    expect(cards.map((c) => [c.items.map((i) => i.text).join(' '), c.answer, c.explanation])).toEqual([
       ['🧊 🍦', 'Ice cream', ''],
       ['⭐ 🐟', 'Starfish', 'It can grow back an arm.'],
     ]);
+  });
+
+  it('lets any emoji be a picture, with 2 to 5 clues mixed', async () => {
+    const { cluesOf, tidyEmojiCard, emojiSpec } = await import('./templates/emoji');
+    const pic = 'data:image/png;base64,AAAA';
+    const old = newGameCard({ prompt: '🧊 🍦', answer: 'Ice cream' });
+    const tidy = tidyEmojiCard(old);
+    expect(tidy.items.map((i) => i.text)).toEqual(['🧊', '🍦']);
+    expect(tidyEmojiCard(tidy)).toBe(tidy);
+    const mixed = { ...tidy, items: [tidy.items[0], { text: '', picture: pic }, { text: '🍓', picture: null }, { text: '🍫', picture: null }] };
+    expect(cluesOf(mixed).map((c) => (c.picture ? 'pic' : c.text))).toEqual(['🧊', 'pic', '🍓', '🍫']);
+    expect(emojiSpec.problem(mixed)).toBe('');
+    const b = newGame('emoji', 'easy', [mixed], 6);
+    expect(questions(b)[0].times.options).toHaveLength(4);
+    expect(emojiSpec.blank().items).toHaveLength(2);
   });
 
   it('pops one part per emoji', () => {

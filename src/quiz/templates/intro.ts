@@ -5,7 +5,7 @@
  */
 import { fillLine, newIntro, wordsFor, type IntroBlock, type Speaker } from '../model';
 import { bubble, drawHosts } from '../draw/hosts';
-import { background, bump, chunkyBox, clamp01, easeInOut, easeOutBack, easeOutCubic, fitText, INK, prog, textBlock, withScale, type Ctx } from '../draw/kit';
+import { background, bump, chunkyBox, clamp01, easeInOut, easeOutBack, easeOutCubic, fitText, INK, isTall, prog, textBlock, W, withScale, type Ctx } from '../draw/kit';
 import type { Frame, Template } from './types';
 
 /** A line in a scene: who, what, when (scene time) and how long. */
@@ -111,39 +111,54 @@ export const STAGE = {
   mouth: { zubo: [318, 742], dinko: [1480, 720] } as Record<Speaker, [number, number]>,
 };
 
+/** The same, on the tall page of a Short: the hosts side by side at the bottom, the bubble above them. */
+export const TALL_STAGE: typeof STAGE = {
+  zubo: { x: -20, y: 1180, size: 520 },
+  dinko: { x: 560, y: 1240, size: 500, flip: true },
+  bubble: { x: 60, y: 740, w: 960 },
+  mouth: { zubo: [248, 1442], dinko: [675, 1452] },
+};
+
+/** The stage for the page being drawn. */
+export const stage = () => (isTall() ? TALL_STAGE : STAGE);
+
 function draw(f: Frame) {
   const { c, lt, p } = f;
   const d = f.s.data as IntroData;
   const w = wordsFor(p.voice.lang);
   background(c, p, f.a, f.t);
-  const cx = 960;
+  const tall = isTall();
+  const S = stage();
+  const cx = W / 2;
+  const chipY = tall ? 190 : 110;
+  const titleY = tall ? 470 : 300;
   // "Today's game" chip, then the game's name zooms in.
   const ck = easeOutBack(prog(lt, 0.2, 0.4));
-  withScale(c, cx, 110, ck, () => {
-    chunkyBox(c, cx - 230, 70, 460, 80, 40, '#ffd23f', 'rgba(0,0,0,0.25)', 7);
-    textBlock(c, [w.todaysGame.toUpperCase()], 44, cx, 112, INK, undefined, 900);
+  withScale(c, cx, chipY, ck, () => {
+    chunkyBox(c, cx - 230, chipY - 40, 460, 80, 40, '#ffd23f', 'rgba(0,0,0,0.25)', 7);
+    textBlock(c, [w.todaysGame.toUpperCase()], 44, cx, chipY + 2, INK, undefined, 900);
   });
   const tk = prog(lt, 0.4, 0.6);
   if (tk > 0) {
-    const title = fitText(c, d.game.toUpperCase(), 1500, 2, 130, 60, 900);
-    withScale(c, cx, 300, 0.4 + easeOutBack(tk) * 0.6, () => {
+    const title = fitText(c, d.game.toUpperCase(), tall ? 960 : 1500, tall ? 3 : 2, tall ? 120 : 130, 60, 900);
+    withScale(c, cx, titleY, 0.4 + easeOutBack(tk) * 0.6, () => {
       c.save();
       c.globalAlpha = clamp01(tk * 3);
       c.translate(0, Math.sin(lt * 2) * 6);
-      textBlock(c, title.lines, title.size, cx, 290, '#ffffff', INK, 900);
+      textBlock(c, title.lines, title.size, cx, titleY - 10, '#ffffff', INK, 900);
       c.restore();
     });
   }
-  if (d.subscribe) subscribeButton(c, lt, cx, 940, 1.2, d.click);
+  if (d.subscribe) subscribeButton(c, lt, cx, tall ? 1060 : 940, 1.2, d.click);
   const now = talkAt(d.talks, lt);
   const jump = bump(prog(lt, d.click, 0.5)) * 0.12;
   drawHosts(f, {
-    zubo: { ...STAGE.zubo, y: STAGE.zubo.y + (1 - easeOutCubic(prog(lt, 0, 0.6))) * 600, jump },
-    dinko: { ...STAGE.dinko, y: STAGE.dinko.y + (1 - easeOutCubic(prog(lt, 0.25, 0.6))) * 600, jump },
+    zubo: { ...S.zubo, y: S.zubo.y + (1 - easeOutCubic(prog(lt, 0, 0.6))) * 600, jump },
+    dinko: { ...S.dinko, y: S.dinko.y + (1 - easeOutCubic(prog(lt, 0.25, 0.6))) * 600, jump },
   });
   if (now) {
-    const [tx, ty] = STAGE.mouth[now.talk.who];
-    bubble(c, now.talk.text, STAGE.bubble.x, STAGE.bubble.y, STAGE.bubble.w, tx, ty, now.k, { size: 50, fill: now.talk.who === 'zubo' ? '#e6f0ff' : '#e9fbe0' });
+    const [tx, ty] = S.mouth[now.talk.who];
+    bubble(c, now.talk.text, S.bubble.x, S.bubble.y, S.bubble.w, tx, ty, now.k, { size: 50, fill: now.talk.who === 'zubo' ? '#e6f0ff' : '#e9fbe0' });
   }
 }
 

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { builtinHosts } from '../draw/hosts';
 import type { TemplateId } from '../model';
-import { drawFrame, W, type Assets } from '../render';
+import { drawFrame, type Assets } from '../render';
 import { GAME_KINDS, startProject } from '../starters';
 import { templateOf } from '../templates';
 import type { GameQuestion } from '../templates/roundKit';
@@ -32,7 +32,7 @@ function thumbOf(kind: TemplateId): string {
   const c = cv.getContext('2d');
   if (!c) return '';
   const t = q ? q.start + ((q.data as GameQuestion).times?.reveal ?? 0) + 0.9 : 1;
-  drawFrame(c, p, tl, { images: new Map(), hosts, makeCanvas }, t, TW / W, () => [makeCanvas(TW, TH), makeCanvas(TW, TH)]);
+  drawFrame(c, p, tl, { images: new Map(), hosts, makeCanvas }, t, TW / 1920, () => [makeCanvas(TW, TH), makeCanvas(TW, TH)]);
   const url = cv.toDataURL('image/jpeg', 0.82);
   thumbs.set(kind, url);
   return url;
@@ -58,9 +58,11 @@ export function GameThumb({ kind, className = 'gp-thumb' }: { kind: TemplateId; 
 interface Props {
   onPick: (kind: TemplateId, sample: boolean) => void;
   onClose: () => void;
+  /** Starting a Short (tall, a minute or less) instead of a long video. */
+  short?: boolean;
 }
 
-export function GamePicker({ onPick, onClose }: Props) {
+export function GamePicker({ onPick, onClose, short = false }: Props) {
   const [sample, setSample] = useState(true);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -72,11 +74,15 @@ export function GamePicker({ onPick, onClose }: Props) {
 
   return (
     <div className="gp-back" onClick={onClose}>
-      <div className="gp" role="dialog" aria-modal="true" aria-label="Start a new video" onClick={(e) => e.stopPropagation()} data-testid="game-picker">
+      <div className="gp" role="dialog" aria-modal="true" aria-label={short ? 'Start a new Short' : 'Start a new video'} onClick={(e) => e.stopPropagation()} data-testid="game-picker">
         <div className="gp-head">
           <div>
-            <h2>Start a new video</h2>
-            <p className="qz-muted">Pick a game. The video gets an intro, an Easy, a Medium and a Hard round of it, and the ending. You can mix in other games later with + Add block.</p>
+            <h2>{short ? 'Start a new Short' : 'Start a new video'}</h2>
+            <p className="qz-muted">
+              {short
+                ? 'Pick a game. The Short is tall (9:16) and starts straight with a few questions, then a quick goodbye. Keep it under a minute.'
+                : 'Pick a game. The video gets an intro, an Easy, a Medium and a Hard round of it, and the ending. You can mix in other games later with + Add block.'}
+            </p>
           </div>
           <button type="button" className="btn icon" aria-label="Close" onClick={onClose}>
             ×

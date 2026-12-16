@@ -3,7 +3,7 @@
  * game. A game draws its own card unless the look picks one of these. The
  * game says the words and colours; the card style says how it looks.
  */
-import { bump, chunkyBox, clamp01, easeOutBack, fitText, H, INK, prog, rand, textBlock, W, withScale, type Ctx } from '../draw/kit';
+import { bump, chunkyBox, clamp01, easeOutBack, fitText, H, INK, isTall, prog, rand, textBlock, W, withScale, type Ctx } from '../draw/kit';
 import { star } from '../mascot';
 import { element } from './active';
 import { backgroundStyle } from './backgrounds';
@@ -96,8 +96,22 @@ function backdrop(c: Ctx, id: string, d: TitleCard) {
 
 /** Draws a whole round title card (without the hosts). */
 export function drawTitleCard(c: Ctx, id: string, d: TitleCard) {
-  const { lt } = d;
   backdrop(c, id, d);
+  if (!isTall()) return titleWords(c, id, d);
+  // A Short: the same card, smaller and lower, centred on the tall page.
+  c.save();
+  c.translate(W / 2, 720);
+  c.scale(0.66, 0.66);
+  c.translate(-W / 2, -470);
+  try {
+    titleWords(c, id, d);
+  } finally {
+    c.restore();
+  }
+}
+
+function titleWords(c: Ctx, id: string, d: TitleCard) {
+  const { lt } = d;
   const cx = W / 2;
   if (d.game) {
     const gk = easeOutBack(prog(lt, 0.2, 0.45));

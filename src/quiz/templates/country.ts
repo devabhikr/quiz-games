@@ -12,7 +12,7 @@
  * the card has a photo the name slides down and the photo pops in above it.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, easeInOut, easeOutBack, fitText, H, INK, mix, prog, rr, textBlock, W, withScale, type Ctx, themedBackground, isDark } from '../draw/kit';
+import { bump, chunkyBox, easeInOut, easeOutBack, fitText, H, INK, isTall, mix, prog, rr, textBlock, W, withScale, type Ctx, themedBackground, isDark } from '../draw/kit';
 import { element, paletteOf } from '../look/active';
 import { capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, levelCard, numberCoin, photoCard, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
@@ -106,14 +106,14 @@ function dotted(c: Ctx, t: number, n: number) {
 }
 
 /** The ladder on the left: Easy, Medium, Hard, with this round lit. */
-function ladder(c: Ctx, words: string[], round: Round, k: number) {
+function ladder(c: Ctx, words: string[], round: Round, k: number, top = 200) {
   if (k <= 0) return;
   const at = round === 'easy' ? 0 : round === 'medium' ? 1 : 2;
   c.save();
   c.globalAlpha = Math.min(1, k * 2);
   c.translate((1 - easeOutBack(k)) * -260, 0);
   words.forEach((w, i) => {
-    const y = 200 + i * 62;
+    const y = top + i * 62;
     const on = i === at;
     rr(c, -30, y, on ? 260 : 220, 48, 24);
     c.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,0.28)';
@@ -131,7 +131,7 @@ function tileRow(c: Ctx, tiles: CountryTile[], round: Round, cy: number, scale: 
   const widthOf = (t: CountryTile) => (t.vowel ? grow : 1);
   const count = tiles.reduce((s, t) => s + widthOf(t), 0);
   const gap = 0.14;
-  const size = Math.min(130, 1500 / (count + gap * (count - 1))) * scale;
+  const size = Math.min(130, Math.min(1500, W - 80) / (count + gap * (count - 1))) * scale;
   const total = count * size + Math.max(0, count - 1) * size * gap;
   let x = W / 2 - total / 2;
   const dark = prog(reveal, 0, 0.3);
@@ -184,16 +184,21 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   themedBackground(c, f.p, f.a, f.t, () => dotted(c, f.t, d.n));
   numberCoin(c, d.n, prog(lt, tm.card, 0.4), 86, 80, '#ff9f1c');
   // With a photo and a fact box there is no room for the title, so it fades out.
-  topTitle(c, WORDS[lang].title, 92, prog(lt, tm.card, 0.45) * (img ? 1 - ex : 1), { size: 76 });
-  ladder(c, WORDS[lang].rounds, d.round, prog(lt, tm.card + 0.2, 0.45));
+  const tall = isTall();
+  topTitle(c, WORDS[lang].title, tall ? 230 : 92, prog(lt, tm.card, 0.45) * (img ? 1 - ex : 1), { size: 76 });
+  ladder(c, WORDS[lang].rounds, d.round, prog(lt, tm.card + 0.2, 0.45), tall ? 380 : 200);
 
   // With a photo, the name moves down and the photo pops in above it.
   const move = img ? easeInOut(prog(reveal, 1.0, 0.6)) : 0;
   c.save();
-  c.translate(0, -ex * (img ? 70 : 140));
-  if (img) photoCard(c, img, W / 2 - 370, 210, 740, 470, prog(reveal, 1.15, 0.55), { rot: -0.02 });
-  tileRow(c, countryTiles(d.card.answer), d.round, 520 + (790 - 520) * move, 1 - move * 0.45, lt, tm);
-  confetti(c, W / 2, 520, reveal - 0.4, d.n * 29);
+  c.translate(0, -ex * (tall ? 240 : img ? 70 : 140));
+  if (img) {
+    if (tall) photoCard(c, img, W / 2 - 450, 580, 900, 500, prog(reveal, 1.15, 0.55), { rot: -0.02 });
+    else photoCard(c, img, W / 2 - 370, 210, 740, 470, prog(reveal, 1.15, 0.55), { rot: -0.02 });
+  }
+  const [y1, y2] = tall ? [800, 1170] : [520, 790];
+  tileRow(c, countryTiles(d.card.answer), d.round, y1 + (y2 - y1) * move, 1 - move * (tall ? 0.3 : 0.45), lt, tm);
+  confetti(c, W / 2, y1, reveal - 0.4, d.n * 29);
   c.restore();
 
   capsuleTimer(f, tm, { x: 560, y: 820, w: 800, fill: '#ffd23f', track: 'rgba(29,43,83,0.55)' });

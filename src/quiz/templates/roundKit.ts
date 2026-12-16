@@ -9,7 +9,7 @@
 import { newGameCard, rowCells, truthWord, type GameBlock, type GameCard, type QuizLang, type Round } from '../model';
 import { bubble, drawHosts } from '../draw/hosts';
 import {
-  bump, chunkyBox, clamp01, coverImage, isDark, easeOutBack, easeOutCubic, fitText, font, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx,
+  bump, chunkyBox, clamp01, coverImage, isDark, easeOutBack, easeOutCubic, fitText, font, H, INK, isTall, mix, prog, rand, rr, textBlock, W, withScale, type Ctx,
 } from '../draw/kit';
 import type { Img } from '../mascot';
 import { star } from '../mascot';
@@ -25,6 +25,8 @@ import { timerState, timerStyle } from '../look/timers';
  */
 const sinceOf = (k: number) => (k <= 0 ? -1 : k < 1 ? k * 0.55 : Math.max(0.55, activeSceneTime()));
 import type { Builder, Frame, GameSpec, Scene, Template } from './types';
+import { cardHosts, explainCard, TALL, tallBox } from './tall';
+export { TALL, tallBox, wt } from './tall';
 
 // ------------------------------------------------------------- building a round
 
@@ -227,7 +229,7 @@ export function parseGameList(text: string, spec: GameSpec): { cards: GameCard[]
       }
     }
     if (spec.columns.includes('truth') && !marked && !problems.some((p) => p.startsWith(`Line ${i + 1}:`))) problems.push(`Line ${i + 1}: no True or False, so True is marked. Tap the right one.`);
-    cards.push(c);
+    cards.push(spec.tidy ? spec.tidy(c) : c);
   });
   return { cards, problems };
 }
@@ -240,7 +242,7 @@ export const blankWith = (n: number, over: Partial<GameCard> = {}) => () => newG
 /** A big white title with a dark outline across the top (the question). */
 export function topTitle(c: Ctx, text: string, y: number, k: number, opts: { maxW?: number; size?: number; lines?: number; fill?: string } = {}) {
   if (k <= 0 || !text.trim()) return;
-  const mw = opts.maxW ?? 1480;
+  const mw = Math.min(opts.maxW ?? 1480, W - 100);
   const own = ownEntrance('question', k);
   element(c, 'question', W / 2 - mw / 2, y - (opts.size ?? 70) * 1.2, mw, (opts.size ?? 70) * 2.4, () => {
     const ft = fitText(c, text.toUpperCase(), mw, opts.lines ?? 2, opts.size ?? 70, 34, 900);
@@ -286,8 +288,10 @@ export function numberCoin(c: Ctx, n: number, k: number, x = 86, y = 80, fill = 
  * The timer as a long capsule at the bottom that empties from the right, with
  * a little runner (a star) riding its end, and the seconds left in a circle.
  */
-export function capsuleTimer(f: Frame, tm: QuestionTimes, o: { x: number; y: number; w: number; h?: number; fill?: string; track?: string; number?: boolean }) {
+export function capsuleTimer(f: Frame, tm: QuestionTimes, o: { x: number; y: number; w: number; h?: number; fill?: string; track?: string; number?: boolean; tall?: { x: number; y: number; w: number } }) {
   const { c, lt } = f;
+  // On a Short the timer goes under the answers (or where the game says).
+  if (isTall()) o = { ...o, ...(o.tall ?? TALL.timer) };
   const h = o.h ?? 44;
   const think = tm.timerEnd - tm.think;
   const left = clamp01(1 - (lt - tm.think) / think);
@@ -429,12 +433,15 @@ export interface HostSpots {
   /** Where Dinko's bubble goes (left, bottom edge, width) and its tail's tip. */
   bubble?: { x: number; bottom: number; w: number; tx: number; ty: number };
 }
+const TALL_SPOTS: HostSpots = { zubo: TALL.zubo, dinko: TALL.dinko, bubble: TALL.bubble };
 
 /** The hosts: Zubo jumps with a thumbs-up at the reveal; Dinko shakes "oops" when he guessed wrong. */
 export function gameHosts(f: Frame, d: GameQuestion, spots: HostSpots = {}) {
   const { c, lt } = f;
   const tm = d.times;
   const reveal = lt - tm.reveal;
+  // A Short has its hosts at the bottom.
+  if (isTall()) spots = TALL_SPOTS;
   const z = spots.zubo ?? { x: -30, y: 700, size: 360 };
   const dn = spots.dinko ?? { x: 1650, y: 790, size: 280 };
   const jump = reveal > 0 ? bump(prog(reveal, 0, 0.6)) * 0.22 : 0;
@@ -457,16 +464,7 @@ export function explanationBox(f: Frame, d: GameQuestion, opts: { y?: number; fi
   if (d.times.explain === null || !d.explanation) return;
   const k = easeOutCubic(prog(lt, d.times.explain - 0.2, 0.45));
   if (k <= 0) return;
-  c.save();
-  c.translate(0, (1 - k) * 420);
-  const ft = fitText(c, d.explanation, 1080, 3, 46, 28);
-  const h = ft.lines.length * ft.size * 1.15 + 110;
-  const y = (opts.y ?? 1050) - h;
-  chunkyBox(c, 380, y, 1240, h, 36, opts.fill ?? '#fff7d6', 'rgba(0,0,0,0.25)', 10);
-  chunkyBox(c, 410, y - 26, 300, 56, 28, '#ffd23f', 'rgba(0,0,0,0.2)', 5);
-  textBlock(c, [p.voice.lang === 'hi' ? 'क्या आप जानते हैं?' : 'Did you know?'], 34, 560, y + 3, INK, undefined, 900);
-  textBlock(c, ft.lines, ft.size, 1000, y + 40 + (h - 40) / 2, INK, undefined, 700);
-  c.restore();
+  explainCard(c, p.voice.lang, d.explanation, k, isTall() ? TALL.explain : opts.y ?? 1050, opts.fill);
 }
 
 // ------------------------------------------------------------- backgrounds
@@ -517,14 +515,28 @@ export function levelCard(f: Frame, d: GameRoundData, colours: [string, string],
   const shared = cardStyle(activeLook().card);
   if (shared) {
     drawTitleCard(c, shared.id, { lt, colours, level: lang === 'hi' ? `लेवल ${d.level}` : `LEVEL ${d.level}`, title: roundName(lang, d.round), filled: d.round === 'easy' ? 1 : d.round === 'medium' ? 2 : 3, game: d.title });
-    drawHosts(f, {
-      zubo: { x: 20, y: 560, size: 440, thumbs: lt > 1 && lt < 1.8, jump: bump(prog(lt, 0.5, 0.6)) * 0.18 },
-      dinko: { x: 1580, y: 720, size: 320, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
-    });
+    cardHosts(f, lt, { zubo: { x: 20, y: 560, size: 440 }, dinko: { x: 1580, y: 720, size: 320 } });
     return;
   }
   sunburst(c, W / 2, H / 2, colours[0], colours[1], lt, 20, 0.3);
   opts.pattern?.(c, lt);
+  // On a Short the same card, a little smaller, above the hosts.
+  if (isTall()) {
+    tallBox(c, 470, 720, 0.7, () => levelWords(f, d, opts));
+    cardHosts(f, lt, { zubo: { x: 40, y: 480, size: 480 }, dinko: { x: 1560, y: 700, size: 340 } });
+    return;
+  }
+  levelWords(f, d, opts);
+  drawHosts(f, {
+    zubo: { x: 40, y: 480, size: 480, thumbs: lt > 1 && lt < 1.8, jump: bump(prog(lt, 0.5, 0.6)) * 0.18 },
+    dinko: { x: 1560, y: 700, size: 340, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
+  });
+}
+
+/** The words and stars of a level card (made for the wide page). */
+function levelWords(f: Frame, d: GameRoundData, opts: { titleFill?: string }) {
+  const { c, lt, p } = f;
+  const lang = p.voice.lang;
   const gk = easeOutBack(prog(lt, 0.2, 0.45));
   element(c, 'question', W / 2 - 700, 120, 1400, 140, () => withScale(c, W / 2, 190, gk, () => {
     const ft = fitText(c, d.title.toUpperCase(), 1300, 1, 96, 40, 900);
@@ -545,8 +557,4 @@ export function levelCard(f: Frame, d: GameRoundData, colours: [string, string],
     const k = easeOutBack(prog(lt, 1 + i * 0.18, 0.35));
     withScale(c, W / 2 - 150 + i * 150, 800, k, () => star(c, W / 2 - 150 + i * 150, 800 + (i === 1 ? -20 : 0), 62, i < filled ? '#ffd23f' : 'rgba(255,255,255,0.35)', INK, 9));
   }
-  drawHosts(f, {
-    zubo: { x: 40, y: 480, size: 480, thumbs: lt > 1 && lt < 1.8, jump: bump(prog(lt, 0.5, 0.6)) * 0.18 },
-    dinko: { x: 1560, y: 700, size: 340, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
-  });
 }

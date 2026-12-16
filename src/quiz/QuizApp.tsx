@@ -10,9 +10,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canExportMp4, ExportCancelled, exportFrames, type ExportProgress } from '@/services/video/videoExport';
 import { voicesFor } from '@/services/story/piper';
-import { blockPictures, isMediaRef, DEFAULT_SHOULDER, HOST_VOICES, isRound, MASCOT_PARTS, MUSIC, newProject, SPEAKERS, type Block, type MascotPart, type Overlay, type QuizLang, type QuizProject, type Speaker, type TemplateId } from './model';
+import { blockPictures, isMediaRef, DEFAULT_SHOULDER, HOST_VOICES, isRound, isShort, MASCOT_PARTS, MUSIC, newProject, pageOf, SPEAKERS, type Block, type MascotPart, type Overlay, type QuizLang, type QuizProject, type Speaker, type TemplateId, type VideoFormat } from './model';
 import { blockAt, buildTimeline, overlayWindow, sceneAt, videosAt, type QuizTimeline } from './timeline';
-import { drawFrame, H, W, type Assets } from './render';
+import { drawFrame, type Assets } from './render';
 import type { MediaEl } from './draw/kit';
 import { mediaUrl } from './media';
 import { exporting, keepPlaying, pauseAll, seekExact, showStill, whileExporting } from './editor/videoSync';
@@ -20,7 +20,7 @@ import type { Img } from './mascot';
 import { builtinHosts } from './draw/hosts';
 import { makeVoices, missingLines, mixQuiz, QuizPlayer } from './sound';
 import { deleteQuiz, lastQuizId, listQuizzes, loadQuiz, saveQuiz } from './storage';
-import { gamesIn, savedLabel, startProject, type SavedQuiz } from './starters';
+import { gamesIn, savedLabel, SHORT_QUESTIONS, shortFrom, startProject, startShort, type SavedQuiz } from './starters';
 import { GamePicker } from './editor/GamePicker';
 import { questionCount, templateOf } from './templates';
 import type { QuestionData } from './templates/gk4';
@@ -32,10 +32,10 @@ import { AudioFold } from './editor/MediaPanels';
 import { hitAt, type Hit } from './look/active';
 import { loadFonts } from './look/fonts';
 import { mergeLooks, type Look, type Role } from './look/types';
-import { drawShortFrame, type ShortExtra, readyOf, SHORT_MAX, SHORT_QUALITIES, shortRounds, shortsProject } from './shorts';
+import { readyOf, SHORT_MAX, SHORT_QUALITIES, shortRounds } from './shorts';
 import { clock, download, fileName, loadImage, makeCanvas, move, newId, readPicture, pickPicture } from './editor/util';
 
-const PREVIEW_SCALE = 2 / 3; // 1280 × 720
+const PREVIEW_SCALE = 2 / 3; // 1280 × 720 (a Short: 720 × 1280)
 
 /** Every font a video's looks use (so they are loaded before drawing). */
 export function lookFonts(p: QuizProject): string[] {
@@ -153,7 +153,7 @@ function useAssets(p: QuizProject | null): LoadedAssets | null {
         preview: { images, hosts: hostsWith(builtin, smallOf), makeCanvas },
         full: (height) => ({
           images: originals,
-          hosts: hostsWith(height > H ? builtinHosts(makeCanvas, 3) : builtin, (src) => originals.get(src)),
+          hosts: hostsWith(height > 1080 ? builtinHosts(makeCanvas, 3) : builtin, (src) => originals.get(src)),
           makeCanvas,
         }),
       });
@@ -334,7 +334,7 @@ export function QuizApp() {
       // Keep the list of saved videos up to date here: reading every saved video
       // back (with all its voices and pictures) after each save slowed the whole app.
       saveQuiz(p)
-        .then(() => setSaved((list) => [{ id: p.id, title: p.title, updated: p.updated, games: gamesIn(p) }, ...list.filter((x) => x.id !== p.id)]))
+        .then(() => setSaved((list) => [{ id: p.id, title: p.title, updated: p.updated, games: gamesIn(p), format: isShort(p) ? 'short' : 'long' }, ...list.filter((x) => x.id !== p.id)]))
         .catch(() => setNote('Could not save in this browser (storage may be full).'));
     }, 600);
     return () => clearTimeout(t);
@@ -474,21 +474,57 @@ export function QuizApp() {
   );
   if (!p || !tl) return <div className="qz-loading">Loading…</div>;
 
+  const short = isShort(p);
+  const format: VideoFormat = short ? 'short' : 'long';
+  const savedHere = saved.filter((s) => (s.format ?? 'long') === format);
+  /** Long videos and Shorts are kept apart: switching opens the latest of the other kind (or makes one). */
+  const switchTo = async (to: 'long' | 'short') => {
+    if (to === format) return;
+    // Save the open video first: switching cancels the save that was waiting.
+    const here = await saveQuiz(p).then(() => true, () => false);
+    const list = here ? [{ id: p.id, title: p.title, updated: p.updated, games: gamesIn(p), format: format }, ...saved.filter((x) => x.id !== p.id)] : saved;
+    setSaved(list);
+    const latest = list.find((s) => (s.format ?? 'long') === to);
+    let next = latest ? await loadQuiz(latest.id).catch(() => null) : null;
+    if (!next && to === 'short') {
+      const r = shortRounds(p)[0];
+      next = r ? shortFrom(p, r.id, SHORT_QUESTIONS, newId()) : startShort(newId(), 'gk4', true);
+    }
+    next ??= startProject(newId(), 'gk4', true);
+    setP(next);
+    setSelected(null);
+    seek(0);
+  };
+  const makeShort = (blockId: string, n: number) => {
+    void saveQuiz(p).catch(() => undefined);
+    setP(shortFrom(p, blockId, n, newId()));
+    setSelected(null);
+    seek(0);
+  };
+
   const index = p.blocks.findIndex((b) => b.id === selected);
   const block = index >= 0 ? p.blocks[index] : null;
   const before = index >= 0 ? questionCount({ blocks: p.blocks.slice(0, index) }) : 0;
 
   return (
-    <div className="qz ed">
+    <div className={`qz ed${short ? ' short' : ''}`}>
       <header className="qz-top">
         <span className="qz-brand">Quiz Games</span>
+        <div className="seg qz-format" role="radiogroup" aria-label="Long videos or Shorts">
+          <button type="button" role="radio" aria-checked={!short} className={short ? '' : 'on'} onClick={() => void switchTo('long')} data-testid="mode-long">
+            Long video
+          </button>
+          <button type="button" role="radio" aria-checked={short} className={short ? 'on' : ''} onClick={() => void switchTo('short')} data-testid="mode-short">
+            Shorts
+          </button>
+        </div>
         <input className="qz-title" aria-label="Video title" value={p.title} onChange={(e) => update((q) => ({ ...q, title: e.target.value }))} />
         <div className="qz-grow" />
         <button type="button" className={`btn${block ? '' : ' on'}`} onClick={() => setSelected(null)} data-testid="video-settings">
           Video settings
         </button>
         <select
-          aria-label="Open a saved video"
+          aria-label={short ? 'Open a saved Short' : 'Open a saved video'}
           value={p.id}
           onChange={async (e) => {
             const next = await loadQuiz(e.target.value);
@@ -498,8 +534,8 @@ export function QuizApp() {
             }
           }}
         >
-          {!saved.some((s) => s.id === p.id) && <option value={p.id}>{savedLabel({ title: p.title, games: gamesIn(p), updated: p.updated })}</option>}
-          {saved.map((s) => (
+          {!savedHere.some((s) => s.id === p.id) && <option value={p.id}>{savedLabel({ title: p.title, games: gamesIn(p), updated: p.updated })}</option>}
+          {savedHere.map((s) => (
             <option key={s.id} value={s.id}>
               {savedLabel(s)}
             </option>
@@ -521,8 +557,9 @@ export function QuizApp() {
             await deleteQuiz(p.id).catch(() => undefined);
             const list = await listQuizzes().catch(() => []);
             setSaved(list);
-            const next = list[0] ? await loadQuiz(list[0].id) : null;
-            setP(next ?? newProject(newId()));
+            const same = list.find((s) => (s.format ?? 'long') === format);
+            const next = same ? await loadQuiz(same.id) : null;
+            setP(next ?? (short ? startShort(newId(), 'gk4', true) : newProject(newId())));
             setSelected(null);
           }}
         >
@@ -531,10 +568,11 @@ export function QuizApp() {
       </header>
       {picker && (
         <GamePicker
+          short={short}
           onClose={() => setPicker(false)}
           onPick={(kind, sample) => {
             setPicker(false);
-            setP(startProject(newId(), kind, sample));
+            setP(short ? startShort(newId(), kind, sample) : startProject(newId(), kind, sample));
             setSelected(null);
           }}
         />
@@ -568,7 +606,7 @@ export function QuizApp() {
           ) : (
             <div className="qz-loading">Loading pictures…</div>
           )}
-          {assets && <ExportPanel p={p} tl={tl} full={assets.full} />}
+          {assets && <ExportPanel p={p} tl={tl} full={assets.full} onMakeShort={makeShort} />}
         </section>
       </div>
       <Timeline p={p} tl={tl} time={time} selected={selected} onSelect={setSelected} onSeek={seek} onMove={moveBlock} onAdd={addBlock} onStretch={stretchCard} onMoveAudio={moveAudio} />
@@ -851,13 +889,15 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
   const hits = useRef<Hit[]>([]);
   const drag = useRef<Drag | null>(null);
   const ovDrag = useRef<OverlayDrag | null>(null);
-  const pw = Math.round(W * PREVIEW_SCALE);
-  const ph = Math.round(H * PREVIEW_SCALE);
+  // A Short's page is tall (1080 × 1920), a long video's wide.
+  const page = pageOf(p);
+  const pw = Math.round(page.w * PREVIEW_SCALE);
+  const ph = Math.round(page.h * PREVIEW_SCALE);
   const paint = useCallback(
     (t: number, still = false) => {
       const c = canvas.current?.getContext('2d');
       if (!c) return;
-      scratch.current ??= [makeCanvas(pw, ph), makeCanvas(pw, ph)];
+      if (!scratch.current || scratch.current[0].width !== pw || scratch.current[0].height !== ph) scratch.current = [makeCanvas(pw, ph), makeCanvas(pw, ph)];
       const { tl, assets, outline } = live.current;
       const d = drag.current;
       const od = ovDrag.current;
@@ -960,7 +1000,7 @@ function Preview({ p, tl, assets, time, setTime, seekRef, voices, outline, onPic
       if (od.mode === 'move') od.box = { ...f, x: Math.round(f.x + dx), y: Math.round(f.y + dy) };
       else {
         // Resized from the corner, keeping its shape.
-        const w = Math.max(80, Math.min(W * 1.5, f.w + Math.max(dx, (dy * f.w) / f.h)));
+        const w = Math.max(80, Math.min(page.w * 1.5, f.w + Math.max(dx, (dy * f.w) / f.h)));
         od.box = { ...f, w: Math.round(w), h: Math.round((w * f.h) / f.w) };
       }
       paint(Math.min(time, tl.duration), true);
@@ -1084,48 +1124,81 @@ export const QUALITIES = [
   { id: '1080p30', label: '1080p, 30 fps', height: 1080, fps: 30, bitrate: 8_000_000 },
   { id: '720p30', label: '720p, 30 fps', height: 720, fps: 30, bitrate: 5_000_000 },
 ] as const;
-type Quality = (typeof QUALITIES)[number];
-const sizeOf = (q: Quality) => ({ width: Math.round((W / H) * q.height), height: q.height });
+type Quality = { id: string; label: string; width: number; height: number; fps: number; bitrate: number };
+/** The sizes for a video's shape: wide for a long video, tall for a Short (4K 60 fps first). */
+const qualitiesOf = (p: QuizProject): readonly Quality[] =>
+  isShort(p) ? SHORT_QUALITIES : QUALITIES.map((q) => ({ ...q, width: Math.round((16 / 9) * q.height) }));
 
-const ExportPanel = memo(function ExportPanel({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (height: number) => Assets }) {
-  const [format, setFormat] = useState<'long' | 'short'>('long');
+const ExportPanel = memo(function ExportPanel({ p, tl, full, onMakeShort }: { p: QuizProject; tl: QuizTimeline; full: (height: number) => Assets; onMakeShort: (blockId: string, n: number) => void }) {
   return (
     <div className="qz-export">
-      <div className="seg ex-format" role="radiogroup" aria-label="Video shape">
-        <button type="button" className={format === 'long' ? 'on' : ''} onClick={() => setFormat('long')} data-testid="format-long">
-          Long video (16:9)
-        </button>
-        <button type="button" className={format === 'short' ? 'on' : ''} onClick={() => setFormat('short')} data-testid="format-short">
-          Short (9:16, 1 min)
-        </button>
-      </div>
-      {format === 'long' ? <LongExport p={p} tl={tl} full={full} /> : <ShortExport p={p} full={full} />}
+      <VideoExport key={isShort(p) ? 'short' : 'long'} p={p} tl={tl} full={full} />
+      {!isShort(p) && <MakeShort p={p} onMake={onMakeShort} />}
     </div>
   );
 });
 
-function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (height: number) => Assets }) {
-  const [qid, setQid] = useState<Quality['id']>('2160p60');
+/** Makes a Short from one round of this video: it opens in the Shorts editor. */
+function MakeShort({ p, onMake }: { p: QuizProject; onMake: (blockId: string, n: number) => void }) {
+  const rounds = shortRounds(p);
+  const [roundId, setRoundId] = useState(rounds[0]?.id ?? '');
+  const round = rounds.find((b) => b.id === roundId) ?? rounds[0];
+  const most = round ? readyOf(round).length : 0;
+  const [n, setN] = useState(SHORT_QUESTIONS);
+  if (!round) return null;
+  const count = Math.max(1, Math.min(n, most));
+  return (
+    <div className="qz-row ex-short" data-testid="make-short">
+      <b>Short</b>
+      <label>
+        From{' '}
+        <select value={round.id} onChange={(e) => setRoundId(e.target.value)} aria-label="Round for the Short">
+          {rounds.map((b) => (
+            <option key={b.id} value={b.id}>
+              {templateOf(b.template).name} · {b.difficulty}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Questions{' '}
+        <select value={count} onChange={(e) => setN(Number(e.target.value))} aria-label="Questions in the Short">
+          {Array.from({ length: most }, (_, i) => i + 1).map((k) => (
+            <option key={k} value={k}>
+              {k}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="qz-grow" />
+      <button type="button" className="btn" data-testid="make-short-go" onClick={() => onMake(round.id, count)}>
+        Make a Short
+      </button>
+    </div>
+  );
+}
+
+function VideoExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (height: number) => Assets }) {
+  const short = isShort(p);
+  const list = qualitiesOf(p);
+  const [qid, setQid] = useState<string>(list[0].id);
   /** Which sizes this device can make as MP4 (null while checking). */
   const [mp4Ok, setMp4Ok] = useState<Record<string, boolean> | null>(null);
   const [prog, setProg] = useState<ExportProgress | null>(null);
   const [msg, setMsg] = useState('');
   const ctl = useRef<AbortController | null>(null);
-  const q = QUALITIES.find((x) => x.id === qid)!;
-  const { width, height } = sizeOf(q);
+  const q = list.find((x) => x.id === qid) ?? list[0];
+  const { width, height } = q;
   useEffect(() => {
     let alive = true;
     (async () => {
       const ok: Record<string, boolean> = {};
-      for (const x of QUALITIES) {
-        const s = sizeOf(x);
-        ok[x.id] = await canExportMp4(s.width, s.height, x.fps, x.bitrate).catch(() => false);
-      }
+      for (const x of list) ok[x.id] = await canExportMp4(x.width, x.height, x.fps, x.bitrate).catch(() => false);
       if (!alive) return;
       setMp4Ok(ok);
       // 4K 60 fps is the default; step down only when this device can't make it.
-      const best = QUALITIES.find((x) => ok[x.id]);
-      if (!ok['2160p60'] && best) {
+      const best = list.find((x) => ok[x.id]);
+      if (!ok[list[0].id] && best) {
         setQid(best.id);
         setMsg(`This device can't make a 4K 60 fps MP4, so export is set to ${best.label}.`);
       }
@@ -1139,7 +1212,7 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
     ctl.current = new AbortController();
     setMsg('');
     // Every frame is drawn at the full export size (not stretched), so text and shapes stay sharp at 4K.
-    const scale = height / H;
+    const scale = height / pageOf(p).h;
     const scratch: [HTMLCanvasElement, HTMLCanvasElement] = [makeCanvas(width, height), makeCanvas(width, height)];
     // Full-size pictures and sharp hosts only for the export; they are let go when it ends.
     const assets = full(height);
@@ -1165,15 +1238,15 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
         setProg,
         ctl.current?.signal,
       ));
-      download(res.blob, `${fileName(p.title)}-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
+      download(res.blob, `${fileName(p.title)}${short ? '-short' : ''}-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
       setMsg(`Saved: ${res.width} × ${res.height}, ${q.fps} fps, ${clock(tl.duration)}${res.audio ? '' : ', no sound'}. It took ${clock((Date.now() - began) / 1000)}.${res.audioWarning ? ` ${res.audioWarning}` : ''}`);
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e);
       setMsg(
         e instanceof ExportCancelled
           ? 'Export cancelled.'
-          : q.height > 1080
-            ? `The 4K export failed on this device (${text}). Pick 1080p, 60 fps and try again.`
+          : q.width > 1920 || q.height > 1920
+            ? `The 4K export failed on this device (${text}). Pick ${short ? '1080 × 1920' : '1080p'}, 60 fps and try again.`
             : `Export failed: ${text}`,
       );
     } finally {
@@ -1185,8 +1258,8 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
     <>
       <div className="qz-row">
         <b>Export</b>
-        <select aria-label="Quality" value={qid} onChange={(e) => setQid(e.target.value as Quality['id'])} data-testid="quiz-quality">
-          {QUALITIES.map((x) => (
+        <select aria-label="Quality" value={q.id} onChange={(e) => setQid(e.target.value)} data-testid="quiz-quality">
+          {list.map((x) => (
             <option key={x.id} value={x.id}>
               {x.label}
               {mp4Ok && !mp4Ok[x.id] ? ' (not on this device)' : ''}
@@ -1201,11 +1274,16 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
           </button>
         ) : (
           <button type="button" className="btn primary" data-testid="quiz-export" disabled={!p.blocks.length || mp4 === null} onClick={() => void go()}>
-            Export {clock(tl.duration)} video
+            Export {clock(tl.duration)} {short ? 'Short' : 'video'}
           </button>
         )}
       </div>
-      {q.height > 1080 && !prog && <p className="qz-muted ed-export-note">4K at 60 fps takes a while: every frame is drawn at full size. Keep this tab open and in front until it finishes.</p>}
+      {short && tl.duration > SHORT_MAX && (
+        <p className="qz-warn ed-export-note" data-testid="short-length">
+          This Short is {clock(tl.duration)}, over 1 minute. Take a question out or make the timer shorter, or YouTube shows it as a normal video.
+        </p>
+      )}
+      {(q.width > 1920 || q.height > 1920) && !prog && <p className="qz-muted ed-export-note">4K at 60 fps takes a while: every frame is drawn at full size. Keep this tab open and in front until it finishes.</p>}
       {prog && (
         <div className="qz-progress">
           <div style={{ width: `${pct}%` }} />
@@ -1217,162 +1295,6 @@ function LongExport({ p, tl, full }: { p: QuizProject; tl: QuizTimeline; full: (
           {msg}
         </p>
       )}
-    </>
-  );
-}
-
-function ShortExport({ p, full }: { p: QuizProject; full: (height: number) => Assets }) {
-  const rounds = shortRounds(p);
-  const [roundId, setRoundId] = useState(rounds[0]?.id ?? '');
-  const round = rounds.find((b) => b.id === roundId) ?? rounds[0];
-  const most = round ? readyOf(round).length : 0;
-  const [n, setN] = useState(3);
-  const count = Math.max(1, Math.min(n, most || 1));
-  /** A "Your video / picture" block at the start or end of the Short (an ad, a promo). */
-  const owns = p.blocks.filter((b) => b.template === 'media' && b.src);
-  const [extra, setExtra] = useState('');
-  const extraOf = (v: string): ShortExtra | null => {
-    const [where, id] = v.split(':');
-    return id && owns.some((b) => b.id === id) ? { id, where: where === 'end' ? 'end' : 'start' } : null;
-  };
-  const sp = useMemo(() => (round ? shortsProject(p, round.id, count, extraOf(extra)) : null), [p, round, count, extra]);
-  const stl = useMemo(() => (sp ? buildTimeline(sp) : null), [sp]);
-  const [qid, setQid] = useState<(typeof SHORT_QUALITIES)[number]['id']>('s2160p60');
-  const [mp4Ok, setMp4Ok] = useState<Record<string, boolean> | null>(null);
-  const [prog, setProg] = useState<ExportProgress | null>(null);
-  const [msg, setMsg] = useState('');
-  const ctl = useRef<AbortController | null>(null);
-  const q = SHORT_QUALITIES.find((x) => x.id === qid)!;
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const ok: Record<string, boolean> = {};
-      for (const x of SHORT_QUALITIES) ok[x.id] = await canExportMp4(x.width, x.height, x.fps, x.bitrate).catch(() => false);
-      if (!alive) return;
-      setMp4Ok(ok);
-      const best = SHORT_QUALITIES.find((x) => ok[x.id]);
-      if (!ok.s2160p60 && best) {
-        setQid(best.id);
-        setMsg(`This device can't make a 4K tall MP4, so the Short is set to ${best.label}.`);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-  if (!round || !sp || !stl) return <p className="qz-muted">Add a round with ready questions to make a Short.</p>;
-  const mp4 = mp4Ok ? mp4Ok[q.id] : null;
-  const long = stl.duration > SHORT_MAX;
-  const go = async () => {
-    ctl.current = new AbortController();
-    setMsg('');
-    const scale = q.width / 1920;
-    const wh = Math.round(1080 * scale);
-    const scratch = { wide: makeCanvas(q.width, wh), slides: [makeCanvas(q.width, wh), makeCanvas(q.width, wh)] as [HTMLCanvasElement, HTMLCanvasElement] };
-    const assets = full(Math.round(1080 * scale));
-    const began = Date.now();
-    try {
-      await loadFonts(lookFonts(p), 8000);
-      const res = await whileExporting(() => exportFrames(
-        {
-          width: q.width,
-          height: q.height,
-          fps: q.fps,
-          duration: stl.duration,
-          bitrate: q.bitrate,
-          container: mp4 ? 'mp4' : 'webm',
-          sound: stl.sounds.length ? () => mixQuiz(stl.sounds, stl.duration) : undefined,
-          drawFrame: async (c, t) => {
-            await seekExact(assets.media, videosAt(sp, stl, t));
-            drawShortFrame(c.getContext('2d')!, q.width, q.height, sp, stl, assets, t, scratch, p.title);
-          },
-        },
-        setProg,
-        ctl.current?.signal,
-      ));
-      download(res.blob, `${fileName(p.title)}-short-${res.height}p${q.fps}.${mp4 ? 'mp4' : 'webm'}`);
-      setMsg(`Saved: ${res.width} × ${res.height}, ${q.fps} fps, ${clock(stl.duration)}${res.audio ? '' : ', no sound'}. It took ${clock((Date.now() - began) / 1000)}.`);
-    } catch (e) {
-      const text = e instanceof Error ? e.message : String(e);
-      setMsg(e instanceof ExportCancelled ? 'Export cancelled.' : q.height > 1920 ? `The 4K export failed on this device (${text}). Pick 1080 × 1920 and try again.` : `Export failed: ${text}`);
-    } finally {
-      setProg(null);
-    }
-  };
-  const pct = prog ? Math.round((prog.frame / Math.max(1, prog.frames)) * 100) : 0;
-  return (
-    <>
-      <div className="qz-row ex-short">
-        <label>
-          Round{' '}
-          <select value={round.id} onChange={(e) => setRoundId(e.target.value)} aria-label="Round for the Short">
-            {rounds.map((b) => (
-              <option key={b.id} value={b.id}>
-                {templateOf(b.template).name} · {b.difficulty}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Questions{' '}
-          <select value={count} onChange={(e) => setN(Number(e.target.value))} aria-label="Questions in the Short">
-            {Array.from({ length: most }, (_, i) => i + 1).map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        </label>
-        {owns.length > 0 && (
-          <label>
-            Your video{' '}
-            <select value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Your video in the Short" data-testid="short-extra">
-              <option value="">None</option>
-              {owns.map((b) =>
-                (['start', 'end'] as const).map((w) => (
-                  <option key={`${w}${b.id}`} value={`${w}:${b.id}`}>
-                    {(b.template === 'media' && b.name) || 'Your video'} at the {w}
-                  </option>
-                )),
-              )}
-            </select>
-          </label>
-        )}
-        <span className={long ? 'qz-warn' : 'qz-muted'} data-testid="short-length">
-          {clock(stl.duration)}
-          {long ? ' (over 1 minute: take a question out, or make the timer shorter)' : ''}
-        </span>
-      </div>
-      <div className="qz-row">
-        <b>Export</b>
-        <select aria-label="Short quality" value={qid} onChange={(e) => setQid(e.target.value as typeof qid)}>
-          {SHORT_QUALITIES.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.label}
-              {mp4Ok && !mp4Ok[x.id] ? ' (not on this device)' : ''}
-            </option>
-          ))}
-        </select>
-        <span className="qz-muted">{mp4 === null ? 'Checking…' : mp4 ? 'MP4' : 'WebM'}</span>
-        <div className="qz-grow" />
-        {prog ? (
-          <button type="button" className="btn" onClick={() => ctl.current?.abort()}>
-            Cancel
-          </button>
-        ) : (
-          <button type="button" className="btn primary" data-testid="short-export" disabled={mp4 === null} onClick={() => void go()}>
-            Export {clock(stl.duration)} Short
-          </button>
-        )}
-      </div>
-      <p className="qz-muted ed-export-note">The Short uses this round's questions, with its title card and a quick goodbye. The picture is the wide video in the middle of the tall screen.</p>
-      {prog && (
-        <div className="qz-progress">
-          <div style={{ width: `${pct}%` }} />
-          <span>{prog.phase === 'sound' ? 'Mixing the sound…' : prog.phase === 'finishing' ? 'Finishing…' : `Making frames: ${pct}% (${prog.frame} of ${prog.frames})`}</span>
-        </div>
-      )}
-      {msg && <p className="qz-muted">{msg}</p>}
     </>
   );
 }

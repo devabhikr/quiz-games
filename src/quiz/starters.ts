@@ -1,7 +1,8 @@
 /**
  * Starting a new video from one game, and telling saved videos apart.
  */
-import { blankProject, isRound, newGame, newIntro, newOutro, newProject, newSting, ROUNDS, type GameId, type QuizProject, type TemplateId } from './model';
+import { blankProject, isRound, newGame, newIntro, newOutro, newProject, newSting, ROUNDS, type GameId, type QuizProject, type TemplateId, type VideoFormat } from './model';
+import { shortsProject } from './shorts';
 import { templateOf, TEMPLATES } from './templates';
 
 /** The games a video can be built from, in menu order (every round template). */
@@ -41,6 +42,29 @@ function startBare(id: string, kind: TemplateId, sample: boolean): QuizProject {
   return { ...newProject(id), title: GAME_TITLES[kind], blocks: [newIntro(), ...rounds, newOutro()] };
 }
 
+/** Questions in a new Short: about 30 to 50 seconds with the ending. */
+export const SHORT_QUESTIONS = 2;
+
+/**
+ * A new Short (tall, a minute or less) for one game: its Easy round with a few
+ * questions and a one-line goodbye. No channel intro or hello, so the game
+ * starts at once.
+ */
+export function startShort(id: string, kind: TemplateId, sample: boolean): QuizProject {
+  const p = startBare(id, kind, sample);
+  const round = p.blocks.find(isRound);
+  const made = round ? shortsProject(p, round.id, sample ? SHORT_QUESTIONS : 3) : p;
+  // Without samples the round's empty cards stay (shortsProject keeps only ready ones).
+  const blocks = sample || !round ? made.blocks : [{ ...round, cards: round.cards.slice(0, 3) } as QuizProject['blocks'][number], ...made.blocks.filter((b) => !isRound(b))];
+  return { ...p, format: 'short', title: GAME_TITLES[kind], blocks };
+}
+
+/** A new Short made from one round of a video: its first `n` ready questions and a one-line goodbye. */
+export function shortFrom(p: QuizProject, blockId: string, n: number, id: string): QuizProject {
+  const made = shortsProject(p, blockId, n);
+  return { ...made, id, format: 'short', title: p.title, updated: Date.now() };
+}
+
 /** The game names in a video, in the order they first appear. */
 export function gamesIn(p: Pick<QuizProject, 'blocks'>): string[] {
   const out: string[] = [];
@@ -57,6 +81,8 @@ export interface SavedQuiz {
   title: string;
   updated: number;
   games: string[];
+  /** A long video or a Short (older saves: long). */
+  format?: VideoFormat;
 }
 
 /** How a saved video shows in the list: its title, its games and when it was last changed. */

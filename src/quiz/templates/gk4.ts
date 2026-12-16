@@ -12,8 +12,9 @@
 import { cardOptions, newGk4, OPTION_LETTERS, readyCards, wordsFor, type Card, type Gk4Block, type Round } from '../model';
 import { bubble, drawHosts } from '../draw/hosts';
 import {
-  background, bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, mix, OPTION_COLOURS, prog, rand, RIGHT, ROUND_COLOURS, rr, textBlock, tick, W, withScale,
+  background, bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, isTall, mix, OPTION_COLOURS, prog, rand, RIGHT, ROUND_COLOURS, rr, textBlock, tick, W, withScale,
 } from '../draw/kit';
+import { cardHosts, explainCard, TALL, tallBox } from './tall';
 import { star } from '../mascot';
 import { activeLook, element, fillOf, inkOf, ownEntrance, paletteOf } from '../look/active';
 import { cardStyle, drawTitleCard } from '../look/cards';
@@ -175,6 +176,54 @@ export const gkLayout = (id: string | undefined) => GK_LAYOUTS.find((l) => l.id 
 const ZUBO = { x: -30, y: 700, size: 360 };
 const DINKO = { x: 1650, y: 790, size: 280, flip: true };
 
+/** The tall layout of a Short: the options one under another, or a 2 × 2 grid under the picture. */
+export function tallOptions(n: number, picture: boolean): Box[] {
+  if (picture) {
+    const w = 470;
+    const h = 140;
+    const gx = 40;
+    const gy = 26;
+    const left = (1080 - (2 * w + gx)) / 2;
+    return Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / 2);
+      const inRow = Math.min(2, n - row * 2);
+      const offset = inRow < 2 ? (w + gx) / 2 : 0;
+      return { x: left + offset + (i % 2) * (w + gx), y: 1080 + row * (h + gy), w, h };
+    });
+  }
+  const h = n > 3 ? 140 : 160;
+  const gap = n > 3 ? 30 : 36;
+  const top = 660 + (4 * 140 + 3 * 30 - (n * h + (n - 1) * gap)) / 2;
+  return Array.from({ length: n }, (_, i) => ({ x: 70, y: top + i * (h + gap), w: 940, h }));
+}
+
+/** Where the parts of a question go, on the wide page or the tall page of a Short. */
+function geometry(lay: GkLayout) {
+  if (!isTall())
+    return {
+      badges: [{ x: 50, y: 40 }, { x: 1550, y: 40 }],
+      timer: { x: 500, y: 52, w: 920 },
+      card: { x: 120, y: 140, w: 1680, h: 180, lines: 2, size: 66 },
+      pic: lay.pic,
+      options: (n: number, picture: boolean) => lay.options(n, picture),
+      zubo: ZUBO,
+      dinko: DINKO,
+      bubble: { x: 1030, bottom: 1060, w: 600, tx: 1730, ty: 900 },
+      explain: 1050,
+    };
+  return {
+    badges: [{ x: 40, y: 60 }, { x: 740, y: 60 }],
+    timer: { x: 170, y: 200, w: 840 },
+    card: { x: 50, y: 300, w: 980, h: 300, lines: 4, size: 64 },
+    pic: { x: 240, y: 640, w: 600, h: 400 },
+    options: tallOptions,
+    zubo: TALL.zubo,
+    dinko: { ...TALL.dinko, flip: true },
+    bubble: TALL.bubble,
+    explain: TALL.explain,
+  };
+}
+
 // ------------------------------------------------------------- question
 
 function drawQuestion(f: Frame) {
@@ -186,17 +235,19 @@ function drawQuestion(f: Frame) {
 
   // Top: question number and level.
   const lay = gkLayout(activeLook().layout);
+  const G = geometry(lay);
   const topIn = easeOutBack(ownEntrance('badge', prog(lt, tm.card, 0.4)));
-  element(c, 'badge', 50, 40, 320, 80, () => withScale(c, 210, 75, topIn, () => {
-    chunkyBox(c, 50, 40, 320, 72, 36, fillOf('badge', '#ffffff'), 'rgba(0,0,0,0.25)', 7);
+  const [b1, b2] = G.badges;
+  element(c, 'badge', b1.x, b1.y, 320, 80, () => withScale(c, b1.x + 160, b1.y + 35, topIn, () => {
+    chunkyBox(c, b1.x, b1.y, 320, 72, 36, fillOf('badge', '#ffffff'), 'rgba(0,0,0,0.25)', 7);
     const label = fitText(c, w.question(d.n, d.total), 290, 1, 40, 24);
-    textBlock(c, label.lines, label.size, 210, 77, inkOf('badge', INK));
+    textBlock(c, label.lines, label.size, b1.x + 160, b1.y + 37, inkOf('badge', INK));
   }), lt - tm.card);
   const rc = ROUND_COLOURS[d.round][0];
-  element(c, 'badge', 1550, 40, 320, 80, () => withScale(c, 1710, 75, topIn, () => {
-    chunkyBox(c, 1550, 40, 320, 72, 36, rc, 'rgba(0,0,0,0.25)', 7);
+  element(c, 'badge', b2.x, b2.y, 320, 80, () => withScale(c, b2.x + 160, b2.y + 35, topIn, () => {
+    chunkyBox(c, b2.x, b2.y, 320, 72, 36, rc, 'rgba(0,0,0,0.25)', 7);
     const label = fitText(c, w.round[d.round].toUpperCase(), 280, 1, 42, 24);
-    textBlock(c, label.lines, label.size, 1710, 77, '#ffffff');
+    textBlock(c, label.lines, label.size, b2.x + 160, b2.y + 37, '#ffffff');
   }), lt - tm.card);
 
   // Timer bar: full until the timer starts, drains, gone after the reveal.
@@ -208,39 +259,42 @@ function drawQuestion(f: Frame) {
   const hurry = lt >= tm.think && lt < tm.reveal && secs <= 3;
   const shake = hurry ? Math.sin(lt * 50) * 4 : 0;
   const ownTimer = timerStyle(activeLook().timer);
+  const T = G.timer;
+  const tcx = T.x + T.w / 2;
+  const tcy = T.y + 24;
   if (ownTimer) {
-    element(c, 'timer', 500, 52, 920, 48, () =>
-      withScale(c, 960, 76, ownEntrance('timer', tin) * tout, () => {
+    element(c, 'timer', T.x, T.y, T.w, 48, () =>
+      withScale(c, tcx, tcy, ownEntrance('timer', tin) * tout, () => {
         c.save();
         c.translate(shake, 0);
-        ownTimer.draw(c, 500, 52, 920, 48, timerState(tm, lt, fillOf('timer', '#2ecc71')));
+        ownTimer.draw(c, T.x, T.y, T.w, 48, timerState(tm, lt, fillOf('timer', '#2ecc71')));
         c.restore();
       }), lt - tm.card - 0.1);
-  } else element(c, 'timer', 440, 28, 990, 96, () => withScale(c, 960, 76, ownEntrance('timer', tin) * tout, () => {
+  } else element(c, 'timer', T.x - 60, T.y - 24, T.w + 70, 96, () => withScale(c, tcx, tcy, ownEntrance('timer', tin) * tout, () => {
     c.save();
     c.translate(shake, 0);
-    rr(c, 500, 52, 920, 48, 24);
+    rr(c, T.x, T.y, T.w, 48, 24);
     c.fillStyle = 'rgba(0,0,0,0.25)';
     c.fill();
     const col = left > 0.5 ? mix('#2ecc71', '#f1c40f', (1 - left) * 2) : mix('#f1c40f', '#e74c3c', (0.5 - left) * 2);
     if (left > 0) {
-      rr(c, 506, 58, Math.max(36, 908 * left), 36, 18);
+      rr(c, T.x + 6, T.y + 6, Math.max(36, (T.w - 12) * left), 36, 18);
       c.fillStyle = col;
       c.fill();
-      rr(c, 514, 62, Math.max(20, 892 * left), 10, 5);
+      rr(c, T.x + 14, T.y + 10, Math.max(20, (T.w - 28) * left), 10, 5);
       c.fillStyle = 'rgba(255,255,255,0.35)';
       c.fill();
     }
     const pulse = hurry ? 1 + bump((lt - tm.think) % 1) * 0.18 : 1;
-    withScale(c, 500, 76, pulse, () => {
+    withScale(c, T.x, tcy, pulse, () => {
       c.beginPath();
-      c.arc(500, 76, 46, 0, Math.PI * 2);
+      c.arc(T.x, tcy, 46, 0, Math.PI * 2);
       c.fillStyle = '#ffffff';
       c.fill();
       c.lineWidth = 8;
       c.strokeStyle = lt >= tm.think ? col : '#2ecc71';
       c.stroke();
-      textBlock(c, [String(lt < tm.think ? Math.round(think) : Math.max(0, secs))], 44, 500, 79, INK);
+      textBlock(c, [String(lt < tm.think ? Math.round(think) : Math.max(0, secs))], 44, T.x, tcy + 3, INK);
     });
     c.restore();
   }), lt - tm.card - 0.1);
@@ -248,17 +302,18 @@ function drawQuestion(f: Frame) {
   // Question card drops in.
   const cardK = easeOutBack(ownEntrance('question', prog(lt, tm.card, 0.5)));
   if (cardK > 0)
-    element(c, 'question', 120, 140, 1680, 190, () => {
-      c.translate(0, (1 - cardK) * -420);
-      chunkyBox(c, 120, 140, 1680, 180, 40, fillOf('question', '#ffffff'), 'rgba(0,0,0,0.25)', 12);
-      const qt = fitText(c, d.card.question, 1580, 2, 66, 34);
-      textBlock(c, qt.lines, qt.size, 960, 230, inkOf('question', INK));
+    element(c, 'question', G.card.x, G.card.y, G.card.w, G.card.h + 10, () => {
+      const Q = G.card;
+      c.translate(0, (1 - cardK) * -(Q.y + Q.h + 100));
+      chunkyBox(c, Q.x, Q.y, Q.w, Q.h, 40, fillOf('question', '#ffffff'), 'rgba(0,0,0,0.25)', 12);
+      const qt = fitText(c, d.card.question, Q.w - 100, Q.lines, Q.size, 34);
+      textBlock(c, qt.lines, qt.size, Q.x + Q.w / 2, Q.y + Q.h / 2, inkOf('question', INK));
     }, lt - tm.card);
 
   // Picture pops in with a little turn.
   const img = d.card.picture ? a.images.get(d.card.picture) : undefined;
   const reveal = lt - tm.reveal;
-  const PIC = lay.pic;
+  const PIC = G.pic;
   if (img) {
     const k = ownEntrance('picture', prog(lt, tm.picture, 0.55));
     const sc = easeOutBack(k) * (1 + bump(prog(reveal, 0, 0.5)) * 0.04);
@@ -284,7 +339,7 @@ function drawQuestion(f: Frame) {
   const pausing = lt >= tm.timerEnd && lt < tm.reveal;
 
   // Options slide in one by one; at the reveal the right one pops green, the rest fade.
-  const boxes = lay.options(d.options.length, !!img);
+  const boxes = G.options(d.options.length, !!img);
   d.options.forEach((text, i) => {
     const b = boxes[i];
     const k = ownEntrance('option', prog(lt, tm.options[i], 0.45));
@@ -293,7 +348,7 @@ function drawQuestion(f: Frame) {
     const right = i === d.card.answer;
     const rk = prog(reveal, 0, 0.35);
     element(c, 'option', b.x, b.y, b.w, b.h, () => {
-    c.translate((1 - e) * 1100, 0);
+    c.translate((1 - e) * W * 0.6, 0);
     c.globalAlpha *= clamp01(k * 3) * (right ? 1 : 1 - rk * 0.55);
     const beat = pausing ? 1 + Math.max(0, Math.sin((lt - tm.timerEnd) * 14 - i * 0.9)) * 0.03 : 1;
     const pop = right ? 1 + bump(prog(reveal, 0, 0.5)) * 0.14 + (reveal > 0 ? 0.03 : 0) : 1 - rk * 0.04;
@@ -363,30 +418,20 @@ function drawQuestion(f: Frame) {
   const dinkoIn = easeOutBack(prog(lt, tm.card + 0.3, 0.5));
   const oops = reveal > 0 && d.guess ? Math.sin(reveal * 18) * Math.exp(-reveal * 3) * 18 : 0;
   drawHosts(f, {
-    zubo: { ...ZUBO, x: img ? ZUBO.x : ZUBO.x + 10, thumbs: reveal > 0.05, jump },
-    dinko: { ...DINKO, x: DINKO.x + oops, y: DINKO.y + (1 - dinkoIn) * 320, jump: d.guess ? 0 : jump, thumbs: !d.guess && reveal > 0.05 },
+    zubo: { ...G.zubo, x: img ? G.zubo.x : G.zubo.x + 10, thumbs: reveal > 0.05, jump },
+    dinko: { ...G.dinko, x: G.dinko.x + oops, y: G.dinko.y + (1 - dinkoIn) * 320, jump: d.guess ? 0 : jump, thumbs: !d.guess && reveal > 0.05 },
   });
   // Dinko's guess in a bubble.
   if (d.guess && tm.guess !== null) {
     const k = lt < tm.think + 0.4 ? easeOutBack(prog(lt, tm.guess - 0.1, 0.3)) : 1 - prog(lt, tm.think + 0.4, 0.25);
-    bubble(c, d.guess.text, 1030, 1060, 600, 1730, 900, k, { size: 44, bottom: true, fill: '#e9fbe0' });
+    const B = G.bubble;
+    bubble(c, d.guess.text, B.x, B.bottom, B.w, B.tx, B.ty, k, { size: 44, bottom: true, fill: '#e9fbe0' });
   }
 
   // The explanation slides up after the answer.
   if (tm.explain !== null && d.explanation) {
     const k = easeOutCubic(prog(lt, tm.explain - 0.2, 0.45));
-    if (k > 0) {
-      c.save();
-      c.translate(0, (1 - k) * 420);
-      const ft = fitText(c, d.explanation, 1080, 3, 46, 28);
-      const h = ft.lines.length * ft.size * 1.15 + 110;
-      const y = 1050 - h;
-      chunkyBox(c, 380, y, 1240, h, 36, '#fff7d6', 'rgba(0,0,0,0.25)', 10);
-      chunkyBox(c, 410, y - 26, 300, 56, 28, '#ffd23f', 'rgba(0,0,0,0.2)', 5);
-      textBlock(c, [p.voice.lang === 'hi' ? 'क्या आप जानते हैं?' : 'Did you know?'], 34, 560, y + 3, INK, undefined, 900);
-      textBlock(c, ft.lines, ft.size, 1000, y + 40 + (h - 40) / 2, INK, undefined, 700);
-      c.restore();
-    }
+    if (k > 0) explainCard(c, p.voice.lang, d.explanation, k, G.explain);
   }
 }
 
@@ -400,12 +445,10 @@ function drawRound(f: Frame) {
   const shared = cardStyle(activeLook().card);
   if (shared) {
     drawTitleCard(c, shared.id, { lt, colours: [c1, c2], level: w.level(d.level), title: w.roundTitle(d.round), filled: d.round === 'easy' ? 1 : d.round === 'medium' ? 2 : 3 });
-    drawHosts(f, {
-      zubo: { x: 20, y: 560, size: 440, thumbs: lt > 1 && lt < 1.8, jump: bump(prog(lt, 0.5, 0.6)) * 0.18 },
-      dinko: { x: 1580, y: 720, size: 320, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
-    });
+    cardHosts(f, lt, { zubo: { x: 20, y: 560, size: 440 }, dinko: { x: 1580, y: 720, size: 320 } });
     return;
   }
+  const tall = isTall();
   const g = c.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, W * 0.7);
   g.addColorStop(0, c1);
   g.addColorStop(1, c2);
@@ -413,7 +456,7 @@ function drawRound(f: Frame) {
   c.fillRect(0, 0, W, H);
   // Turning sun rays.
   c.save();
-  c.translate(W / 2 + 230, H / 2);
+  c.translate(W / 2 + (tall ? 0 : 230), H / 2);
   c.rotate(lt * 0.35);
   c.fillStyle = 'rgba(255,255,255,0.1)';
   for (let i = 0; i < 16; i++) {
@@ -426,7 +469,25 @@ function drawRound(f: Frame) {
     if (i % 2) c.fill();
   }
   c.restore();
-  const cx = W / 2 + 150;
+  if (tall) {
+    // A Short: the words a little smaller, the hosts at the bottom.
+    tallBox(c, 500, 760, 0.8, () => roundWords(f, d, W / 2));
+    cardHosts(f, lt, { zubo: { x: 40, y: 440, size: 500 }, dinko: { x: 1560, y: 700, size: 340 } });
+    return;
+  }
+  roundWords(f, d, W / 2 + 150);
+  const jump = bump(prog(lt, 0.5, 0.6)) * 0.18;
+  drawHosts(f, {
+    zubo: { x: 40, y: 440, size: 500, thumbs: lt > 1 && lt < 1.8, jump },
+    dinko: { x: 1560, y: 700, size: 340, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
+  });
+}
+
+/** The level, the round's name and its stars, centred on cx. */
+function roundWords(f: Frame, d: RoundData, cx: number) {
+  const { c, p, lt } = f;
+  const w = wordsFor(p.voice.lang);
+  const c2 = ROUND_COLOURS[d.round][1];
   const lk = easeOutBack(prog(lt, 0.35, 0.4));
   element(c, 'badge', cx - 190, 280, 380, 100, () => withScale(c, cx, 330, lk, () => {
     chunkyBox(c, cx - 180, 285, 360, 90, 45, fillOf('badge', '#ffffff'), 'rgba(0,0,0,0.25)', 8);
@@ -447,11 +508,6 @@ function drawRound(f: Frame) {
     const k = easeOutBack(prog(lt, 1 + i * 0.18, 0.35));
     withScale(c, cx - 150 + i * 150, 720, k, () => star(c, cx - 150 + i * 150, 720 + (i === 1 ? -20 : 0), 62, i < filled ? '#ffd23f' : 'rgba(255,255,255,0.35)', INK, 9));
   }
-  const jump = bump(prog(lt, 0.5, 0.6)) * 0.18;
-  drawHosts(f, {
-    zubo: { x: 40, y: 440, size: 500, thumbs: lt > 1 && lt < 1.8, jump },
-    dinko: { x: 1560, y: 700, size: 340, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
-  });
 }
 
 // ------------------------------------------------------------- the template

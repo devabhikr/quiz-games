@@ -62,7 +62,17 @@ Your files are kept in this browser, apart from the project (`src/quiz/media.ts`
 
 ### Shorts
 
-Export has **Long video** and **Short**. A Short is vertical (9:16), one round with up to the questions you pick, a minute or less, 4K at 60 fps by default. The wide video sits in the middle of the tall screen over a blurred copy, with your title above.
+The switch at the top, **Long video / Shorts**, changes the whole editor. In Shorts the preview, every game's scenes, the intro, the ending and the export are built for a tall 9:16 page (1080 × 1920, exported 4K at 60 fps by default). Nothing is squeezed into the middle any more: each game has its own tall layout.
+
+- **New** in Shorts starts a Short with one round and 2 questions, under a minute. Saved Shorts and long videos are kept in separate lists.
+- In a long video, Export has **Make a Short**: pick a round and how many questions, and it opens as a new Short to change on its own.
+- Older saved videos open as long videos.
+
+### Your own pictures for clues
+
+- **Emoji word**: each clue is its own box. Type an emoji or add a picture, and use 2 to 5 of them, mixed as you like. Older cards are split into one box per emoji when you open them.
+- **Guess the animal**: each clue can be a line, a picture, or both.
+- The other games already take a picture on each question, option or answer.
 
 ## Where the code is
 
@@ -70,7 +80,7 @@ Export has **Long video** and **Short**. A Short is vertical (9:16), one round w
 - `src/quiz/draw/` drawing helpers shared by the templates (`kit.ts`) and the hosts (`hosts.ts`).
 - `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`, `StylePanel.tsx`, `MediaPanels.tsx` (your own files and sounds), `videoSync.ts` (keeps your videos on the right frame).
 - `src/quiz/media.ts` keeps your own files; `src/quiz/templates/media.ts` and `src/quiz/draw/media.ts` draw them.
-- `src/quiz/look/` the style library: `boxes.ts`, `backgrounds.ts`, `timers.ts`, `fonts.ts`, `motion.ts` (entrances, text animations), `cards.ts` (round title cards), `sounds.ts`, `presets.ts`; `active.ts` applies a look while a scene is drawn. `src/quiz/shorts.ts` makes Shorts.
+- `src/quiz/look/` the style library: `boxes.ts`, `backgrounds.ts`, `timers.ts`, `fonts.ts`, `motion.ts` (entrances, text animations), `cards.ts` (round title cards), `sounds.ts`, `presets.ts`; `active.ts` applies a look while a scene is drawn. `src/quiz/shorts.ts` cuts a Short from a long video; `src/quiz/templates/tall.ts` holds the tall-page spots, and `draw/kit.ts` `setPage()` switches the page size.
 - `src/quiz/model.ts` (the project, blocks, cards, pasting a list), `timeline.ts` (lays the blocks out in time), `render.ts` (draws a frame), `talk.ts` (mouth movement), `mascot.ts`, `sound.ts` (voices, effects, music), `storage.ts`, `QuizApp.tsx` (the page).
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
 - `public/sounds/music/` background music (made from CC0 instrument recordings).

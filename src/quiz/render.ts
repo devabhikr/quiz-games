@@ -6,16 +6,18 @@
  * Everything moves by the time alone, so play, scrub and export match. The
  * page is 1920 × 1080; `scale` sets the real size. It uses only the canvas 2D
  * drawing calls, so it also runs outside the browser (for test pictures).
+ * A Short (p.format 'short') is drawn on a 1080 × 1920 page instead, with each
+ * template's tall layout.
  */
-import type { QuizProject } from './model';
-import { clamp01, easeInOut, easeOutCubic, H, rand, W, type Assets, type Ctx } from './draw/kit';
+import { isShort, type QuizProject } from './model';
+import { clamp01, easeInOut, easeOutCubic, H, rand, setPage, W, type Assets, type Ctx } from './draw/kit';
 import { templateOf } from './templates';
 import type { Frame, Scene } from './templates/types';
 import { blockLook, sceneAt, TRANS, type QuizTimeline } from './timeline';
 import { setActive, type Hit } from './look/active';
 import { drawOverlays } from './draw/media';
 
-export { H, W, type Assets } from './draw/kit';
+export { H, W, isTall, setPage, type Assets } from './draw/kit';
 export { optionBoxes } from './templates/gk4';
 
 function drawScene(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, s: Scene, t: number, hits: Hit[] | null = null) {
@@ -68,12 +70,14 @@ export const transitionKind = (tl: QuizTimeline, i: number): 'slide' | 'splash' 
   i <= 0 ? null : tl.scenes[i].group && tl.scenes[i - 1].group === tl.scenes[i].group ? 'slide' : 'splash';
 
 /**
- * Draws the video at time t onto `c`, whose canvas is `scale` × 1920 × 1080.
+ * Draws the video at time t onto `c`, whose canvas is `scale` × the page (1920 × 1080, or 1080 × 1920 for a Short).
  * `scratch` gives two spare canvases of the same size (for slides).
  * `hits`, when given, collects where each element (box, timer, text…) was
  * drawn, in canvas pixels, so a tap on the preview can find it.
  */
 export function drawFrame(c: Ctx, p: QuizProject, tl: QuizTimeline, a: Assets, t: number, scale: number, scratch?: () => [HTMLCanvasElement, HTMLCanvasElement], hits?: Hit[]) {
+  // A Short is drawn on the tall page, with each template's tall layout.
+  setPage(isShort(p));
   c.setTransform(scale, 0, 0, scale, 0, 0);
   if (!tl.scenes.length) {
     c.fillStyle = '#222';

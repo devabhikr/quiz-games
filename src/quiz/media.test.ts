@@ -3,7 +3,7 @@ import { audioLength, fixProject, mediaLength, mediaRefs, newAudio, newMedia, ne
 import { audioStart, buildTimeline, overlayWindow, videosAt } from './timeline';
 import { clipLevel, clipUntil } from './sound';
 import { drawFrame } from './render';
-import { drawShortFrame, shortsProject } from './shorts';
+import { shortsProject } from './shorts';
 import { kindOf } from './media';
 import { missingNote } from './draw/media';
 import { builtinHosts } from './draw/hosts';
@@ -62,8 +62,7 @@ describe('your own video / picture block', () => {
     expect(sp.blocks[0].template).toBe('media');
     const stl = buildTimeline(sp);
     expect(stl.sounds.some((x) => x.src === 'media:abc')).toBe(true);
-    const scratch = { wide: fakeCanvas(1080, 608), slides: [fakeCanvas(1080, 608), fakeCanvas(1080, 608)] as [HTMLCanvasElement, HTMLCanvasElement] };
-    drawShortFrame(fakeCtx().c, 1080, 1920, sp, stl, assets, 2, scratch, 'Quiz');
+    drawFrame(fakeCtx().c, { ...sp, format: 'short' }, stl, assets, 2, 0.5, () => [fakeCanvas(540, 960), fakeCanvas(540, 960)]);
   });
 
   it('survives an older save and a saved block with odd values', () => {

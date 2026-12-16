@@ -119,7 +119,7 @@ export function MediaSettings({ block, change, missing }: { block: MediaBlock; c
 
 // ------------------------------------------------------------- overlays
 
-export function OverlaysFold({ block, span, change, missing, fold }: { block: Block; span: { start: number; end: number } | undefined; change: (f: (b: Block) => Block) => void; missing: Set<string>; fold: { open: boolean; onToggle: () => void } }) {
+export function OverlaysFold({ block, span, change, missing, fold, pageW = 1920 }: { block: Block; span: { start: number; end: number } | undefined; change: (f: (b: Block) => Block) => void; missing: Set<string>; fold: { open: boolean; onToggle: () => void }; pageW?: number }) {
   const add = useAdder();
   const list = block.overlays ?? [];
   const length = span ? Math.round((span.end - span.start) * 10) / 10 : 60;
@@ -183,7 +183,7 @@ export function OverlaysFold({ block, span, change, missing, fold }: { block: Bl
         className="btn"
         disabled={add.busy}
         data-testid="overlay-add"
-        onClick={() => void add.run(VIDEO_OR_PICTURE, ['video', 'image'], (f) => change((b) => ({ ...b, overlays: [...(b.overlays ?? []), newOverlay(f.ref, f.kind === 'video' ? 'video' : 'image', f.name, f.length, f.ratio)] })))}
+        onClick={() => void add.run(VIDEO_OR_PICTURE, ['video', 'image'], (f) => change((b) => ({ ...b, overlays: [...(b.overlays ?? []), newOverlay(f.ref, f.kind === 'video' ? 'video' : 'image', f.name, f.length, f.ratio, pageW)] })))}
       >
         {add.busy ? 'Adding…' : '+ Add a picture or video on top'}
       </button>
