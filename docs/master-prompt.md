@@ -54,6 +54,8 @@ Only add a picture where it helps. Name every picture by its place, lowercase, w
 Rounds are counted from 1 in the order of "blocks". Questions are counted from 1 in each round. Never use any other names. An https link to a free picture is also fine instead of a name.
 For an item with a picture, write it as `{ "text": "Cheetah", "picture": "1-q2-a.png" }`.
 
+If something needs my attention (a doubtful fact, a question you changed), say it in a top-level "notes" field: one short string. Leave it out when all is fine.
+
 At the very end of the JSON, add "pictureNotes": a list of each picture name and what it should show, like `"2-q3.png: a zebra on white"`.
 
 ## The 12 games
@@ -254,3 +256,6 @@ Use only these color names: red, yellow, blue, green, orange, purple, pink, brow
 - Rounds and questions per round:
 - Mode (long or shorts):
 - Style and music (optional):
+- My own questions (optional, paste them here, one per line, with the right answer if you know it):
+
+If I gave my own questions, use them exactly as written, in my order, and don't add new ones unless I ask. Fill in only what is missing (wrong options, right answer if I left it out, clues, explanations, host lines, picture names), and tell me in the "notes" field of the JSON if a question or answer looks wrong.

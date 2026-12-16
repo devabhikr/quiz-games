@@ -48,6 +48,7 @@ export function JsonDialog({ p, onClose, onBuild }: { p: QuizProject; onClose: (
     setBusy(true);
     let next = r.project;
     let note = `Built "${next.title}" from JSON. Everything can be changed by hand now.`;
+    if (r.notes) note += ` Notes in the JSON: ${r.notes}`;
     if (r.wanted.length) {
       const { map } = await readWanted(next, files);
       const { links } = await fetchLinks(next);
@@ -106,7 +107,7 @@ export function JsonDialog({ p, onClose, onBuild }: { p: QuizProject; onClose: (
             {busy ? 'Building…' : 'Build video'}
           </button>
         </div>
-        {check && <JsonCheck errors={check.errors} warnings={check.warnings} pictures={check.project ? pictureListText({ ...check.project }) : ''} count={check.wanted.length} />}
+        {check && <JsonCheck notes={check.notes ?? ''} errors={check.errors} warnings={check.warnings} pictures={check.project ? pictureListText({ ...check.project }) : ''} count={check.wanted.length} />}
 
         <h3 className="js-h">Export this video</h3>
         <p className="qz-muted">Saves "{p.title}" in the same format, to keep, share or give to an AI to change.</p>
@@ -135,9 +136,14 @@ export function JsonDialog({ p, onClose, onBuild }: { p: QuizProject; onClose: (
   );
 }
 
-function JsonCheck({ errors, warnings, pictures, count }: { errors: string[]; warnings: string[]; pictures: string; count: number }) {
+function JsonCheck({ notes, errors, warnings, pictures, count }: { notes: string; errors: string[]; warnings: string[]; pictures: string; count: number }) {
   return (
     <div className="js-check" data-testid="json-check">
+      {notes && (
+        <p className="js-notes" data-testid="json-notes">
+          <b>Notes from the JSON:</b> {notes}
+        </p>
+      )}
       {errors.map((e, i) => (
         <p key={`e${i}`} className="js-err">
           {e}

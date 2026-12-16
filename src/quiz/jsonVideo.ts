@@ -64,6 +64,8 @@ export interface JsonImport {
   warnings: string[];
   /** Every picture the video expects. */
   wanted: WantedPicture[];
+  /** What the JSON's "notes" says (from the AI, to read before using the video). */
+  notes?: string;
 }
 
 // ------------------------------------------------------------ picture names
@@ -582,13 +584,15 @@ export function fromJson(input: string | unknown, id = uid(), keep?: QuizProject
     const n = p.blocks.filter(isRound).reduce((s, b) => s + b.cards.length, 0);
     if (n > 4) warn(`This Short has ${n} questions. A Short stays under a minute, so 2 or 3 questions work best.`);
   }
-  if (errors.length) return { project: null, errors, warnings, wanted: [] };
+  const rawNotes = first(v, 'notes', 'note');
+  const aiNotes = list(rawNotes).map(str).filter(Boolean).join(' ').slice(0, 2000);
+  if (errors.length) return { project: null, errors, warnings, wanted: [], ...(aiNotes ? { notes: aiNotes } : {}) };
   p.wanted = wanted;
   p.updated = Date.now();
   // Pictures inside the file (data:) go straight in.
   const inline = new Map(wanted.filter((w) => w.url && isData(w.url)).map((w) => [w.url!, w.url!]));
   const made = inline.size ? fillPictures(p, new Map(), inline).project : p;
-  return { project: made, errors, warnings, wanted };
+  return { project: made, errors, warnings, wanted, ...(aiNotes ? { notes: aiNotes } : {}) };
 }
 
 function toWanted(pic: PicValue, name: string, block: string, card: string, slot: PictureSlot, what: string, section: string, warn: (m: string) => void): WantedPicture {

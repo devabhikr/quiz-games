@@ -1861,3 +1861,9 @@ select {
   color: #ffe58a;
   font-size: 13px;
 }
+.js-notes {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+}

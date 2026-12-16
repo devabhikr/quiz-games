@@ -154,6 +154,20 @@ describe('JSON video: building', () => {
   });
 });
 
+describe('JSON video: notes', () => {
+  it('keeps the "notes" text and still builds the video', () => {
+    const r = fromJson({ notes: 'Question 2 looked wrong, so I fixed the answer.', blocks: [{ game: 'tf', level: 'easy', questions: [{ statement: 'Fish swim.', answer: true }] }] });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.notes).toBe('Question 2 looked wrong, so I fixed the answer.');
+    expect(r.project).not.toBeNull();
+  });
+  it('asks for the user\'s own questions in the master prompt', () => {
+    expect(prompt).toMatch(/My own questions/);
+    expect(prompt).toMatch(/"notes" field/);
+  });
+});
+
 describe('JSON video: reading text', () => {
   it('reads JSON inside ``` fences with words around it and curly quotes', () => {
     const r = readJsonText('Here you go!\n```json\n{ “title”: "A", "blocks": [] }\n```\nEnjoy');
