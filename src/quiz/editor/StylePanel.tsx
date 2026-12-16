@@ -15,6 +15,7 @@ import { BOXES } from '../look/boxes';
 import { CARDS } from '../look/cards';
 import { FONTS } from '../look/fonts';
 import { CHEERS, ENTRANCES, MOVES, TEXT_ANIMS } from '../look/motion';
+import { TRANSITIONS } from '../look/transitions';
 import { LOOK_PRESETS, loadMyLooks, QUICK_STYLES, saveMyLooks, type MyLook } from '../look/presets';
 import { EFFECTS } from '../look/sounds';
 import { effectName, FX_SLOTS, FX_SUGGESTED, FX_TUNE_LIMITS, fxLive, PIXEL_EFFECTS, type FxSlot, type FxTune } from '../look/effects';
@@ -227,6 +228,13 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
       delete all[slot];
       return { ...l, fxTune: Object.keys(all).length ? all : undefined };
     });
+  const setChange = (k: 'block' | 'question', v: string | undefined) =>
+    set((l) => {
+      const ch = { ...l.change, [k]: v };
+      if (v === undefined) delete ch[k];
+      return { ...l, change: Object.keys(ch).length ? ch : undefined };
+    });
+  const changeSum = [TRANSITIONS.find((x) => x.id === shown.change?.block)?.name ?? 'Paint splash', TRANSITIONS.find((x) => x.id === shown.change?.question)?.name ?? 'Slide'].join(' · ');
   const changedSounds = SOUND_SLOTS.filter((x) => shown.sounds?.[x.id] !== undefined).length;
   const sceneSum = [block?.template === 'gk4' ? GK_LAYOUTS.find((l) => l.id === shown.layout)?.name ?? GK_LAYOUTS[0].name : '', CARDS.find((c) => c.id === shown.card)?.name ?? "Game's own card"].filter(Boolean).join(' · ');
   const wholeSum = [FONTS.find((x) => x.id === own.font)?.name, BOXES.find((x) => x.id === own.box)?.name].filter(Boolean).join(' · ') || "Game's own";
@@ -334,6 +342,13 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
           <small className="qz-muted">The game sets the timing; these change where things sit and how the round card looks. Easy, Medium and Hard rounds can each have their own.</small>
         </Fold>
       )}
+
+      <Fold title="Changes between scenes" summary={changeSum} testid="fold-changes" {...top.fold('changes')}>
+        <h4>Into a new block (intro, round card, ending)</h4>
+        <Chips label="Into a new block" items={TRANSITIONS.filter((x) => x.id !== 'splash')} value={shown.change?.block} own="Paint splash" onPick={(v) => setChange('block', v === 'splash' ? undefined : v)} />
+        <h4>Between the questions of a round</h4>
+        <Chips label="Between questions" items={TRANSITIONS.filter((x) => x.id !== 'slide')} value={shown.change?.question} own="Slide" onPick={(v) => setChange('question', v === 'slide' ? undefined : v)} />
+      </Fold>
 
       <Fold title="Part" summary={roleInfo.name} testid="fold-part" {...top.fold('part')}>
         <div className="sp-roles" role="tablist" aria-label="Part">

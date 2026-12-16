@@ -85,6 +85,8 @@ export interface Look {
   /** Changes to each moment's effect (size, speed, start, place, colour). */
   fxTune?: Partial<Record<FxSlot, FxTune>>;
   el?: Partial<Record<Role, ElementStyle>>;
+  /** The change into a scene (library id): into a new block, and between the questions of a round. Missing = paint splash and slide. */
+  change?: { block?: string; question?: string };
 }
 
 function mergeTunes(a: Look['fxTune'], b: Look['fxTune']): Look['fxTune'] {
@@ -108,6 +110,7 @@ export function mergeLooks(base: Look | undefined, over: Look | undefined): Look
     effects: { ...base.effects, ...over.effects },
     fxOn: over.fxOn ?? base.fxOn,
     fxTune: mergeTunes(base.fxTune, over.fxTune),
+    change: base.change || over.change ? { ...base.change, ...over.change } : undefined,
     el,
   };
 }

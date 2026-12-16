@@ -170,6 +170,47 @@ export const GK_LAYOUTS: GkLayout[] = [
       return Array.from({ length: n }, (_, i) => ({ x: left + i * (w + gap), y, w, h }));
     },
   },
+  {
+    id: 'sides',
+    name: 'Picture in the middle',
+    pic: { x: 700, y: 370, w: 520, h: 470 },
+    options: (n, picture) => {
+      if (!picture) return optionBoxes(n, false);
+      const left = Math.ceil(n / 2);
+      const w = 440;
+      const h = 140;
+      const gap = 40;
+      return Array.from({ length: n }, (_, i) => {
+        const onLeft = i < left;
+        const k = onLeft ? i : i - left;
+        const count = onLeft ? left : n - left;
+        const top = 400 + (2 * h + gap - (count * h + (count - 1) * gap)) / 2;
+        return { x: onLeft ? 220 : 1260, y: top + k * (h + gap), w, h };
+      });
+    },
+  },
+  {
+    id: 'stairs',
+    name: 'Staircase',
+    pic: { x: 330, y: 380, w: 520, h: 460 },
+    options: (n, picture) => {
+      const h = n > 3 ? 120 : 140;
+      const gap = 24;
+      const top = 360 + (4 * 120 + 3 * 26 - (n * h + (n - 1) * gap)) / 2;
+      const x0 = picture ? 900 : 380;
+      const w = picture ? 600 : 900;
+      return Array.from({ length: n }, (_, i) => ({ x: x0 + i * 60, y: top + i * (h + gap), w, h }));
+    },
+  },
+  {
+    id: 'corner',
+    name: 'Small picture, wide answers',
+    pic: { x: 1340, y: 370, w: 430, h: 380 },
+    options: (n, picture) => {
+      if (!picture) return column(360, 1200)(n);
+      return column(330, 960)(n);
+    },
+  },
 ];
 
 export const gkLayout = (id: string | undefined) => GK_LAYOUTS.find((l) => l.id === id) ?? GK_LAYOUTS[0];

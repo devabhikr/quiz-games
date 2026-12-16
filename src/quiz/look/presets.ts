@@ -183,6 +183,8 @@ export const LOOK_PRESETS: LookPreset[] = [
       font: 'fredoka',
       box: 'gummy',
       timer: 'ring',
+      card: 'clouds',
+      change: { block: 'bubbles', question: 'zoom' },
       el: {
         question: { fill: '#ffffff', ink: '#1d2b53', enter: 'jelly', move: 'float', text: 'words' },
         option: { palette: ['#f694c1', '#7bdff2', '#ffd23f', '#9b5de5'], enter: 'jelly', move: 'float', cheer: 'jelly' },
@@ -201,6 +203,7 @@ export const LOOK_PRESETS: LookPreset[] = [
       font: 'lilita',
       box: 'pixel',
       timer: 'blocks',
+      change: { block: 'blinds', question: 'push-up' },
       el: {
         question: { fill: '#ffd23f', ink: '#1d2b53', enter: 'unfold', text: 'typewriter' },
         option: { palette: ['#22c55e', '#4cc9f0', '#ff4e6a', '#ffd23f'], enter: 'drop', move: 'hop', cheer: 'jump' },
@@ -217,6 +220,8 @@ export const LOOK_PRESETS: LookPreset[] = [
       bg: { kind: 'hills', colours: ['#bde0fe', '#8ac926'] },
       font: 'chewy',
       box: 'wood',
+      card: 'stage',
+      change: { block: 'curtain', question: 'flip' },
       el: {
         question: { fill: '#fff1c1', ink: '#5b3416', enter: 'swing', move: 'sway' },
         option: { palette: ['#f4a261', '#8ac926', '#4cc9f0', '#ff6b8b'], enter: 'swing', cheer: 'wiggle' },
