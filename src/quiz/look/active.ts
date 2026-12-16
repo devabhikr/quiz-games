@@ -10,7 +10,7 @@
  * it, remembers where the part was drawn, so a tap on the preview can find it.
  */
 import type { ElementStyle, Look, Role } from './types';
-import { enter } from './motion';
+import { cheer, enter, idle } from './motion';
 
 /** Where a part was drawn, in pixels of the canvas. */
 export interface Hit {
@@ -93,9 +93,10 @@ function record(c: Ctx, role: Role, x: number, y: number, w: number, h: number) 
 /**
  * Draws one part of the scene: moved and sized as its style says, and
  * remembered for taps. `x, y, w, h` is where the template puts it; `since`
- * is how long ago it came in (for its text animation).
+ * is how long ago it came in (for its text animation). `right` is set on the
+ * right answer only: seconds since the reveal (for its cheer).
  */
-export function element(c: Ctx, role: Role, x: number, y: number, w: number, h: number, draw: () => void, since?: number) {
+export function element(c: Ctx, role: Role, x: number, y: number, w: number, h: number, draw: () => void, since?: number, right?: number) {
   const s = styleOf(role);
   const prev = A.role;
   const prevSince = A.since;
@@ -118,6 +119,10 @@ export function element(c: Ctx, role: Role, x: number, y: number, w: number, h: 
       if (alpha <= 0) return;
       c.globalAlpha *= alpha;
     }
+    // Keeps moving once it is in, each part a little out of step with the others.
+    if (s.move) idle(c, s.move, A.lt, (x * 0.013 + y * 0.007) % (Math.PI * 2), x, y, w, h);
+    // The right answer's own moment at the reveal.
+    if (s.cheer && right !== undefined) cheer(c, s.cheer, right, x, y, w, h);
     draw();
   } finally {
     c.restore();

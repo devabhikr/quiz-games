@@ -391,7 +391,7 @@ export function photoCard(c: Ctx, img: Img | undefined, x: number, y: number, w:
 }
 
 /** A rounded label (a name under a picture). */
-export function labelPill(c: Ctx, text: string, cx: number, cy: number, k: number, opts: { fill?: string; ink?: string; maxW?: number; size?: number; edge?: string } = {}) {
+export function labelPill(c: Ctx, text: string, cx: number, cy: number, k: number, opts: { fill?: string; ink?: string; maxW?: number; size?: number; edge?: string; right?: number } = {}) {
   if (k <= 0 || !text.trim()) return;
   const size = opts.size ?? 44;
   const ft = fitText(c, text.toUpperCase(), (opts.maxW ?? 460) - 50, 1, size, 22, 900);
@@ -403,7 +403,7 @@ export function labelPill(c: Ctx, text: string, cx: number, cy: number, k: numbe
     withScale(c, cx, cy, easeOutBack(ownEntrance('option', k)), () => {
       chunkyBox(c, cx - w / 2, cy - h / 2, w, h, h / 2, fillOf('option', opts.fill ?? '#ffffff'), opts.edge ?? 'rgba(0,0,0,0.25)', 6);
       textBlock(c, ft.lines, ft.size, cx, cy + 2, inkOf('option', opts.ink ?? INK), undefined, 900);
-    }), sinceOf(k));
+    }), sinceOf(k), opts.right);
 }
 
 /** Confetti bursting from (x, y), `t` seconds after the reveal. */

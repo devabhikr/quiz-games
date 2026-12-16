@@ -12,6 +12,7 @@ import { newGameCard, type GameCard, type QuizLang, type Round } from '../model'
 import { bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, isTall, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
 import { capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, TALL, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
+import { element } from '../look/active';
 
 const WORDS: Record<QuizLang, { title: string; t: string; f: string; ask: string; yes: string; no: string; gt: string; gf: string }> = {
   en: { title: 'True or False', t: 'True', f: 'False', ask: 'True or false?', yes: "It's true!", no: "It's false!", gt: 'True! Totally true!', gf: 'False! So false!' },
@@ -141,31 +142,32 @@ function drawQuestion(f: Frame, d: GameQuestion) {
     const wob = shouting ? Math.sin(lt * 30) * 0.04 : 0;
     const cx = b.x + b.w / 2;
     const cy = b.y + b.h / 2;
-    c.save();
-    c.globalAlpha = clamp01(k * 3) * (right ? 1 : 1 - rk * 0.4);
-    c.translate(cx, cy + (1 - easeOutBack(k)) * 200);
-    c.rotate(wob);
-    c.scale(pop * beat, pop * beat);
-    c.translate(-cx, -cy);
-    if (right && reveal > 0) {
-      // Glow ring.
-      const g = 0.5 + 0.5 * Math.sin(reveal * 8);
-      rr(c, b.x - 18, b.y - 18, b.w + 36, b.h + 36, 50);
-      c.fillStyle = `rgba(255,255,255,${0.35 + g * 0.3})`;
+    // The buttons are the answers part: tap one to restyle them both.
+    element(c, 'option', b.x, b.y, b.w, b.h, () => {
+      c.globalAlpha = clamp01(k * 3) * (right ? 1 : 1 - rk * 0.4);
+      c.translate(cx, cy + (1 - easeOutBack(k)) * 200);
+      c.rotate(wob);
+      c.scale(pop * beat, pop * beat);
+      c.translate(-cx, -cy);
+      if (right && reveal > 0) {
+        // Glow ring.
+        const g = 0.5 + 0.5 * Math.sin(reveal * 8);
+        rr(c, b.x - 18, b.y - 18, b.w + 36, b.h + 36, 50);
+        c.fillStyle = `rgba(255,255,255,${0.35 + g * 0.3})`;
+        c.fill();
+      }
+      chunkyBox(c, b.x, b.y, b.w, b.h, 36, fill, 'rgba(0,0,0,0.3)', 12);
+      rr(c, b.x + 14, b.y + 10, b.w - 28, b.h * 0.3, 20);
+      c.fillStyle = 'rgba(255,255,255,0.2)';
       c.fill();
-    }
-    chunkyBox(c, b.x, b.y, b.w, b.h, 36, fill, 'rgba(0,0,0,0.3)', 12);
-    rr(c, b.x + 14, b.y + 10, b.w - 28, b.h * 0.3, 20);
-    c.fillStyle = 'rgba(255,255,255,0.2)';
-    c.fill();
-    const label = val ? w.t : w.f;
-    const ft = fitText(c, label.toUpperCase(), b.w - 150, 1, b.h * 0.5, 30, 900);
-    textBlock(c, ft.lines, ft.size, cx - 30, cy + 4, '#ffffff', 'rgba(0,0,0,0.25)', 900);
-    // A small tick or cross icon on the button.
-    const ix = b.x + b.w - 62;
-    if (val) tick(c, ix, cy, 32);
-    else cross(c, ix, cy, 30);
-    c.restore();
+      const label = val ? w.t : w.f;
+      const ft = fitText(c, label.toUpperCase(), b.w - 150, 1, b.h * 0.5, 30, 900);
+      textBlock(c, ft.lines, ft.size, cx - 30, cy + 4, '#ffffff', 'rgba(0,0,0,0.25)', 900);
+      // A small tick or cross icon on the button.
+      const ix = b.x + b.w - 62;
+      if (val) tick(c, ix, cy, 32);
+      else cross(c, ix, cy, 30);
+    }, undefined, right && reveal >= 0 ? reveal : undefined);
     // Dinko's name tag on his pick.
     if (i === dinkoOn && tm.guess !== null) {
       const tk = lt < tm.reveal + 0.8 ? easeOutBack(prog(lt, tm.guess, 0.35)) : 1 - prog(lt, tm.reveal + 0.8, 0.3);

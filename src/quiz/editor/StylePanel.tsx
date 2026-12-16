@@ -14,7 +14,7 @@ import { BACKGROUNDS, backgroundStyle } from '../look/backgrounds';
 import { BOXES } from '../look/boxes';
 import { CARDS } from '../look/cards';
 import { FONTS } from '../look/fonts';
-import { ENTRANCES, TEXT_ANIMS } from '../look/motion';
+import { CHEERS, ENTRANCES, MOVES, TEXT_ANIMS } from '../look/motion';
 import { LOOK_PRESETS, loadMyLooks, QUICK_STYLES, saveMyLooks, type MyLook } from '../look/presets';
 import { EFFECTS } from '../look/sounds';
 import { effectName, FX_SLOTS, FX_SUGGESTED, FX_TUNE_LIMITS, fxLive, PIXEL_EFFECTS, type FxSlot, type FxTune } from '../look/effects';
@@ -456,8 +456,17 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
 
       {r !== 'background' && (
         <>
-        <Fold title="How it comes in" summary={ENTRANCES.find((x) => x.id === el.enter)?.name ?? "Game's own"} {...subFold('enter')}>
+        <Fold title="Animation" summary={[ENTRANCES.find((x) => x.id === el.enter)?.name, MOVES.find((x) => x.id === el.move)?.name, CHEERS.find((x) => x.id === el.cheer)?.name].filter(Boolean).join(' · ') || "Game's own"} {...subFold('enter')}>
+          <span className="sp-label">How it comes in</span>
           <Chips label="Entrance" items={ENTRANCES} value={el.enter} onPick={(v) => setEl({ enter: v })} />
+          <span className="sp-label">Once it is in</span>
+          <Chips label="Keeps moving" items={MOVES} value={el.move} own="Still" onPick={(v) => setEl({ move: v })} />
+          {r === 'option' && (
+            <>
+              <span className="sp-label">The right answer at the reveal</span>
+              <Chips label="Right answer" items={CHEERS} value={el.cheer} onPick={(v) => setEl({ cheer: v })} />
+            </>
+          )}
         </Fold>
         <Fold title="Place and size" summary={el.dx || el.dy || (el.scale ?? 1) !== 1 ? 'Moved' : 'In its place'} {...subFold('place')}>
           <Slider label="Left / right" value={el.dx ?? 0} min={-600} max={600} step={5} unit=" px" onChange={(v) => setEl({ dx: v })} />

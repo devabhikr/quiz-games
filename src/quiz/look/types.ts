@@ -40,6 +40,10 @@ export interface ElementStyle {
   enter?: string;
   /** Text animation (library id). */
   text?: string;
+  /** How it keeps moving once it is in: float, sway, breathe… (library id; missing = still). */
+  move?: string;
+  /** What the right answer does at the reveal: wiggle, jump, spin… (library id; missing = the game's own). */
+  cheer?: string;
   /** Moved from where the template puts it, in pixels of the 1920 × 1080 page. */
   dx?: number;
   dy?: number;

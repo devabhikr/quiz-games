@@ -23,6 +23,29 @@ export const ENTRANCES: Motion[] = [
   { id: 'spin', name: 'Spin' },
   { id: 'flip', name: 'Flip' },
   { id: 'fade', name: 'Fade' },
+  { id: 'swing', name: 'Swing down' },
+  { id: 'roll', name: 'Roll in' },
+  { id: 'jelly', name: 'Jelly' },
+  { id: 'unfold', name: 'Unfold' },
+];
+
+/** How a part keeps moving once it is in. */
+export const MOVES: Motion[] = [
+  { id: 'float', name: 'Float' },
+  { id: 'sway', name: 'Sway' },
+  { id: 'breathe', name: 'Breathe' },
+  { id: 'drift', name: 'Drift' },
+  { id: 'hop', name: 'Little hops' },
+];
+
+/** What the right answer does at the reveal. */
+export const CHEERS: Motion[] = [
+  { id: 'wiggle', name: 'Wiggle' },
+  { id: 'jump', name: 'Jump' },
+  { id: 'grow', name: 'Grow' },
+  { id: 'spin', name: 'Spin' },
+  { id: 'heartbeat', name: 'Heartbeat' },
+  { id: 'jelly', name: 'Jelly' },
 ];
 
 export const TEXT_ANIMS: Motion[] = [
@@ -90,9 +113,110 @@ export function enter(c: Ctx, kind: string, k: number, x: number, y: number, w: 
       return 1;
     case 'fade':
       return easeOutCubic(k);
+    case 'swing': {
+      // Hangs from its top middle and swings down into place.
+      const a = (1 - easeOutBack(k)) * -1.2 + Math.sin(k * Math.PI * 3) * 0.2 * (1 - k);
+      c.translate(cx, y);
+      c.rotate(a);
+      c.translate(-cx, -y);
+      return clamp01(k * 4);
+    }
+    case 'roll':
+      c.translate(-(1 - easeOutCubic(k)) * 1200, 0);
+      around(1, 1, (1 - easeOutCubic(k)) * -Math.PI * 2);
+      return clamp01(k * 3);
+    case 'jelly': {
+      const j = Math.sin(k * Math.PI * 3.5) * (1 - k) * 0.35;
+      around(Math.max(0.001, e * (1 + j)), Math.max(0.001, e * (1 - j)));
+      return 1;
+    }
+    case 'unfold':
+      around(1, Math.max(0.001, e));
+      return clamp01(k * 2);
     default: // pop
       around(Math.max(0.001, e), Math.max(0.001, e));
       return 1;
+  }
+}
+
+/**
+ * Keeps a part moving once it is in. `t` is the time in the scene and `phase`
+ * a number per part, so parts side by side don't move together.
+ */
+export function idle(c: Ctx, kind: string, t: number, phase: number, x: number, y: number, w: number, h: number) {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const a = t + phase;
+  const size = Math.min(1, 200 / Math.max(60, h));
+  switch (kind) {
+    case 'float':
+      c.translate(0, Math.sin(a * 2.2) * 12 * size);
+      break;
+    case 'sway':
+      c.translate(cx, cy);
+      c.rotate(Math.sin(a * 1.8) * 0.035);
+      c.translate(-cx, -cy);
+      break;
+    case 'breathe': {
+      const s = 1 + Math.sin(a * 2.4) * 0.03;
+      c.translate(cx, cy);
+      c.scale(s, s);
+      c.translate(-cx, -cy);
+      break;
+    }
+    case 'drift':
+      c.translate(Math.sin(a * 1.3) * 14 * size, Math.cos(a * 1.7) * 6 * size);
+      break;
+    case 'hop': {
+      // A small hop every 1.6 seconds.
+      const p = ((a % 1.6) + 1.6) % 1.6;
+      c.translate(0, p < 0.4 ? -Math.sin((p / 0.4) * Math.PI) * 16 * size : 0);
+      break;
+    }
+  }
+}
+
+/** The right answer's moment at the reveal, `t` seconds after it. Plays for about 1.5 seconds. */
+export function cheer(c: Ctx, kind: string, t: number, x: number, y: number, w: number, h: number) {
+  if (t < 0 || t > 1.6) return;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const k = t / 1.6;
+  const fade = 1 - k;
+  const around = (sx: number, sy: number, rot = 0) => {
+    c.translate(cx, cy);
+    if (rot) c.rotate(rot);
+    c.scale(sx, sy);
+    c.translate(-cx, -cy);
+  };
+  switch (kind) {
+    case 'wiggle':
+      around(1, 1, Math.sin(t * 22) * 0.08 * fade);
+      break;
+    case 'jump': {
+      const p = (t % 0.53) / 0.53;
+      c.translate(0, -Math.sin(p * Math.PI) * 60 * fade);
+      break;
+    }
+    case 'grow': {
+      const s = 1 + Math.sin(Math.min(1, t / 0.5) * Math.PI) * 0.18;
+      around(s, s);
+      break;
+    }
+    case 'spin':
+      around(1, 1, easeOutCubic(Math.min(1, t / 0.8)) * Math.PI * 2);
+      break;
+    case 'heartbeat': {
+      const p = t % 0.8;
+      const s = 1 + (p < 0.12 ? p / 0.12 : p < 0.24 ? 1 - (p - 0.12) / 0.12 : p < 0.36 ? (p - 0.24) / 0.12 * 0.6 : p < 0.48 ? 0.6 - ((p - 0.36) / 0.12) * 0.6 : 0) * 0.12 * fade;
+      around(s, s);
+      break;
+    }
+    case 'jelly': {
+      const j = Math.sin(t * 16) * 0.12 * fade;
+      around(1 + j, 1 - j);
+      break;
+    }
   }
 }
 

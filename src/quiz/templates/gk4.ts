@@ -390,7 +390,7 @@ function drawQuestion(f: Frame) {
       const bk = easeOutBack(prog(reveal, 0.1, 0.4));
       if (bk > 0) withScale(c, b.x + b.w - 10, b.y + 10, bk, () => (right ? tick(c, b.x + b.w - 10, b.y + 10, 40) : cross(c, b.x + b.w - 10, b.y + 10, 28)));
     });
-    }, lt - tm.options[i]);
+    }, lt - tm.options[i], right && reveal >= 0 ? reveal : undefined);
   });
 
   // Confetti from the right answer (unless a pixel effect plays there instead).

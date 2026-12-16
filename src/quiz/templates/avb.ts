@@ -112,7 +112,7 @@ function badge(c: Ctx, x: number, y: number, ok: boolean, k: number) {
   });
 }
 
-function card(c: Ctx, img: Img | undefined, i: number, name: string, x: number, y: number, w: number, h: number, state: { right: boolean; rk: number; t: number }) {
+function card(c: Ctx, img: Img | undefined, i: number, name: string, x: number, y: number, w: number, h: number, state: { right: boolean; rk: number; t: number; cheer?: number }) {
   const { right, rk } = state;
   const edge = right ? mix('#ffffff', RIGHT, rk) : '#ffffff';
   const fr = 14;
@@ -138,7 +138,7 @@ function card(c: Ctx, img: Img | undefined, i: number, name: string, x: number, 
   // The label inside, at the bottom.
   const fill = right ? mix('#ffffff', RIGHT, rk) : mix('#ffffff', '#8e6bb8', rk);
   const ink = rk > 0.5 ? '#ffffff' : INK;
-  labelPill(c, `${LETTERS[i]}. ${name}`, x + w / 2, y + h - 52, 1, { fill, ink, size: Math.max(28, 46 * (w / CARD.w)), maxW: w - 60 });
+  labelPill(c, `${LETTERS[i]}. ${name}`, x + w / 2, y + h - 52, 1, { fill, ink, size: Math.max(28, 46 * (w / CARD.w)), maxW: w - 60, right: state.cheer });
 }
 
 function drawQuestion(f: Frame, d: GameQuestion) {
@@ -178,7 +178,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
     c.rotate((shouting ? Math.sin(lt * 30) * 0.03 : 0) + (i ? 0.015 : -0.015) * (1 - swap));
     c.scale(beat * pop, beat * pop);
     c.translate(-cx, -cy);
-    card(c, img, i, nameOf(d.card, i), cx - w / 2, cy - h / 2, w, h, { right, rk, t: lt });
+    card(c, img, i, nameOf(d.card, i), cx - w / 2, cy - h / 2, w, h, { right, rk, t: lt, cheer: right && reveal >= 0 ? reveal : undefined });
     badge(c, cx - w / 2 + 8, cy - h / 2 + 8, right, prog(reveal, 0.05, 0.35));
     c.restore();
     if (i === dinko && tm.guess !== null) {
