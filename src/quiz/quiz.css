@@ -1651,3 +1651,24 @@ select {
 .qz.ed.short .ed-voice-note > span {
   min-width: 0;
 }
+
+/* ------------------------------------------------------ pixel effects switch */
+.sp-fx-switch {
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+.sp-fx + .sp-fx {
+  margin-top: 4px;
+}
+.sp-fx-tune {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+.sp-fx-tune .btn {
+  justify-self: start;
+}

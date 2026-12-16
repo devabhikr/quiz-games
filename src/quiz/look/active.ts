@@ -45,6 +45,8 @@ export function setActive(look: Look, hits: Hit[] | null = null, lt = 0) {
 }
 
 export const activeLook = (): Look => A.look;
+/** True when a pixel effect plays on the right answer here, so the game's own confetti steps aside for it. */
+export const ownConfettiOff = () => A.look.fxOn === true && !!A.look.effects?.right;
 export const activeRole = (): Role | null => A.role;
 export const activeSince = () => A.since;
 export const activeSceneTime = () => A.lt;

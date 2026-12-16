@@ -2,6 +2,8 @@
 /** A pretend canvas: every drawing call is counted and does nothing. */
 export function fakeCtx() {
   const calls = { n: 0 };
+  /** Every drawing call, by name, with its arguments. */
+  const log: { name: string; args: unknown[] }[] = [];
   const grad = { addColorStop: () => {} };
   // Tracks translate and scale, so hit boxes come out where the part is drawn.
   let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -34,8 +36,9 @@ export function fakeCtx() {
       if (k === 'getImageData') return (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
       if (k === 'getLineDash') return () => [];
       if (typeof k === 'string' && /^create/.test(k)) return () => grad;
-      return () => {
+      return (...args: unknown[]) => {
         calls.n++;
+        log.push({ name: String(k), args });
       };
     },
     set(o, k, v) {
@@ -43,6 +46,6 @@ export function fakeCtx() {
       return true;
     },
   });
-  return { c: ctx as CanvasRenderingContext2D, calls };
+  return { c: ctx as CanvasRenderingContext2D, calls, log };
 }
 export const fakeCanvas = (w: number, h: number) => ({ width: w, height: h, getContext: () => fakeCtx().c }) as unknown as HTMLCanvasElement;
