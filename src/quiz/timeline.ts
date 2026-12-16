@@ -3,7 +3,7 @@
  * its scenes, voice lines and sounds, one after the other. Worked out from the
  * project only, so the preview, scrubbing and the exported video always match.
  */
-import { fxSlotOf, pixelEffect, type FxCue } from './look/effects';
+import { fxLive, fxSlotOf, pixelEffect, type FxCue } from './look/effects';
 import { audioLength, voiceKey, type AudioItem, type Overlay, type QuizProject, type Speaker, type VoiceClip } from './model';
 import { questionCount, templateOf } from './templates';
 import type { Builder, QuizTimeline, Scene, SoundClip, VoiceLine } from './templates/types';
@@ -78,10 +78,14 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       const look = blockLook(p, x.blockIndex);
       const use = soundFor(look, src);
       if (use) sounds.push({ src: use, start: s3(at), volume });
-      // A pixel effect on the same cue, when one is picked for that moment.
-      const slot = look.effects ? fxSlotOf(src, p.blocks[x.blockIndex].template) : null;
+      // A pixel effect on the same cue, when the switch is on and one is picked for that moment.
+      const slot = look.effects && fxLive(look) ? fxSlotOf(src, p.blocks[x.blockIndex].template) : null;
       const fx = slot ? look.effects?.[slot] : '';
-      if (fx && pixelEffect(fx)) effects.push({ id: fx, start: s3(at), until: s3(at) });
+      if (slot && fx && pixelEffect(fx)) {
+        const tune = look.fxTune?.[slot];
+        const start = s3(at + Math.min(3, Math.max(0, tune?.delay ?? 0)));
+        effects.push({ id: fx, start, until: start, ...(tune && Object.keys(tune).length ? { tune } : {}) });
+      }
     },
     clip(c) {
       sounds.push({ ...c, start: s3(c.start) });
@@ -135,7 +139,11 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
     }
   }
   // Each effect fades out where its scene ends.
-  for (const e of effects) e.until = scenes.find((s) => e.start >= s.start && e.start < s.end)?.end ?? duration;
+  for (const e of effects) {
+    // The scene of the moment itself (a later start stays in that scene).
+    const at = e.start - Math.min(3, Math.max(0, e.tune?.delay ?? 0));
+    e.until = scenes.find((s) => at >= s.start - 1e-6 && at < s.end)?.end ?? duration;
+  }
   return { scenes, duration, sounds, talk, lines, spans, count, effects };
 }
 

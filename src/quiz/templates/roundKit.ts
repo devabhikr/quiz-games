@@ -14,7 +14,7 @@ import {
 import type { Img } from '../mascot';
 import { star } from '../mascot';
 import { questionTimes, type QuestionTimes } from './gk4';
-import { activeLook, element, fillOf, inkOf, ownEntrance, activeSceneTime } from '../look/active';
+import { activeLook, element, fillOf, inkOf, ownEntrance, activeSceneTime, ownConfettiOff } from '../look/active';
 import { cardStyle, drawTitleCard } from '../look/cards';
 import { timerState, timerStyle } from '../look/timers';
 
@@ -408,7 +408,7 @@ export function labelPill(c: Ctx, text: string, cx: number, cy: number, k: numbe
 
 /** Confetti bursting from (x, y), `t` seconds after the reveal. */
 export function confetti(c: Ctx, x0: number, y0: number, t: number, seed: number, count = 46) {
-  if (t <= 0 || t >= 2) return;
+  if (t <= 0 || t >= 2 || ownConfettiOff()) return;
   const r = rand(seed);
   const cols = ['#ffd23f', '#ff6b8b', '#4cc9f0', '#22c55e', '#9b5de5', '#ffffff'];
   for (let i = 0; i < count; i++) {

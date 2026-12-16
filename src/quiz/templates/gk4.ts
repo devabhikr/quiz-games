@@ -16,7 +16,7 @@ import {
 } from '../draw/kit';
 import { cardHosts, explainCard, TALL, tallBox } from './tall';
 import { star } from '../mascot';
-import { activeLook, element, fillOf, inkOf, ownEntrance, paletteOf } from '../look/active';
+import { activeLook, element, fillOf, inkOf, ownConfettiOff, ownEntrance, paletteOf } from '../look/active';
 import { cardStyle, drawTitleCard } from '../look/cards';
 import { timerState, timerStyle } from '../look/timers';
 import type { Frame, Template } from './types';
@@ -393,8 +393,8 @@ function drawQuestion(f: Frame) {
     }, lt - tm.options[i]);
   });
 
-  // Confetti from the right answer.
-  if (reveal > 0 && reveal < 2) {
+  // Confetti from the right answer (unless a pixel effect plays there instead).
+  if (reveal > 0 && reveal < 2 && !ownConfettiOff()) {
     const g = boxes[d.card.answer];
     const r = rand(d.n * 101);
     const cols = ['#ffd23f', '#ff6b8b', '#4cc9f0', '#22c55e', '#9b5de5', '#ffffff'];

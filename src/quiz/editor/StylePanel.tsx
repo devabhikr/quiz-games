@@ -17,7 +17,7 @@ import { FONTS } from '../look/fonts';
 import { ENTRANCES, TEXT_ANIMS } from '../look/motion';
 import { LOOK_PRESETS, loadMyLooks, QUICK_STYLES, saveMyLooks, type MyLook } from '../look/presets';
 import { EFFECTS } from '../look/sounds';
-import { effectName, FX_SLOTS, FX_SUGGESTED, PIXEL_EFFECTS, type FxSlot } from '../look/effects';
+import { effectName, FX_SLOTS, FX_SUGGESTED, FX_TUNE_LIMITS, fxLive, PIXEL_EFFECTS, type FxSlot, type FxTune } from '../look/effects';
 import { TIMERS, type TimerState } from '../look/timers';
 import { cleanStyle, mergeLooks, ROLES, SOUND_SLOTS, type ElementStyle, type Look, type Role } from '../look/types';
 import { QuizPlayer } from '../sound';
@@ -200,13 +200,32 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
     top.setOpen('part');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r]);
-  const fxOn = FX_SLOTS.filter((x) => shown.effects?.[x.id]).length;
+  const fxSwitch = fxLive(shown);
+  const fxPicked = FX_SLOTS.filter((x) => shown.effects?.[x.id]).length;
+  const fxSum = fxSwitch ? (fxPicked ? `On · ${fxPicked} picked` : 'On') : 'Off';
+  const [tuning, setTuning] = useState<FxSlot | null>(null);
   const setFx = (slot: FxSlot, v: string | undefined) =>
     set((l) => {
       const effects = { ...l.effects };
       if (v === undefined) delete effects[slot];
       else effects[slot] = v;
       return { ...l, effects: Object.keys(effects).length ? effects : undefined };
+    });
+  const setFxOn = (v: boolean | undefined) => set((l) => ({ ...l, fxOn: v }));
+  const tuneOf = (slot: FxSlot): FxTune => shown.fxTune?.[slot] ?? {};
+  const setTune = (slot: FxSlot, k: keyof FxTune, v: number | string | undefined) =>
+    set((l) => {
+      const one: FxTune = { ...l.fxTune?.[slot], [k]: v };
+      if (v === undefined) delete one[k];
+      const all = { ...l.fxTune, [slot]: one };
+      if (!Object.keys(one).length) delete all[slot];
+      return { ...l, fxTune: Object.keys(all).length ? all : undefined };
+    });
+  const resetTune = (slot: FxSlot) =>
+    set((l) => {
+      const all = { ...l.fxTune };
+      delete all[slot];
+      return { ...l, fxTune: Object.keys(all).length ? all : undefined };
     });
   const changedSounds = SOUND_SLOTS.filter((x) => shown.sounds?.[x.id] !== undefined).length;
   const sceneSum = [block?.template === 'gk4' ? GK_LAYOUTS.find((l) => l.id === shown.layout)?.name ?? GK_LAYOUTS[0].name : '', CARDS.find((c) => c.id === shown.card)?.name ?? "Game's own card"].filter(Boolean).join(' · ');
@@ -510,40 +529,82 @@ export const StylePanel = memo(function StylePanel({ p, block, role, setRole, sc
           })}
         </div>
       </Fold>
-      <Fold title="Pixel effects" summary={fxOn ? `${fxOn} on` : 'Off'} testid="fold-effects" {...top.fold('effects')}>
-        <small className="qz-muted">Pixel-art confetti, fireworks and more, played on the game&apos;s own moments. They show in the preview, in Shorts and in the export.</small>
-        <div className="sp-sounds">
-          {FX_SLOTS.map((s) => {
-            const v = own.effects?.[s.id];
-            return (
-              <div key={s.id} className="sp-sound">
-                <span>{s.name}</span>
-                <select
-                  aria-label={`Pixel effect for ${s.name}`}
-                  data-testid={`fx-${s.id}`}
-                  value={v === undefined ? '*' : v}
-                  onChange={(e) => setFx(s.id, e.target.value === '*' ? undefined : e.target.value)}
-                >
-                  <option value="*">{at === 'block' && p.look.effects?.[s.id] ? `Same as the video (${effectName(p.look.effects[s.id]!)})` : 'None'}</option>
-                  {at === 'block' && p.look.effects?.[s.id] && <option value="">None</option>}
-                  {PIXEL_EFFECTS.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
+      <Fold title="Pixel effects" summary={fxSum} testid="fold-effects" {...top.fold('effects')}>
+        <small className="qz-muted">Pixel-art confetti, fireworks and more on the game&apos;s own moments. When they are on, an effect takes the place of the game&apos;s own confetti, and it is gone before the next scene.</small>
+        <div className="seg sp-fx-switch" role="radiogroup" aria-label="Pixel effects on or off">
+          {at === 'block' && (
+            <button type="button" role="radio" aria-checked={own.fxOn === undefined} className={own.fxOn === undefined ? 'on' : ''} data-testid="fx-same" onClick={() => setFxOn(undefined)}>
+              Same as the video ({fxLive(p.look) ? 'On' : 'Off'})
+            </button>
+          )}
+          <button type="button" role="radio" aria-checked={own.fxOn !== undefined ? !own.fxOn : at === 'video' && !fxSwitch} className={(own.fxOn !== undefined ? !own.fxOn : at === 'video' && !fxSwitch) ? 'on' : ''} data-testid="fx-switch-off" onClick={() => setFxOn(at === 'video' ? undefined : false)}>
+            Off
+          </button>
+          <button type="button" role="radio" aria-checked={own.fxOn === true} className={own.fxOn === true ? 'on' : ''} data-testid="fx-switch-on" onClick={() => setFxOn(true)}>
+            On
+          </button>
+        </div>
+        {fxSwitch ? (
+          <>
+            <div className="sp-sounds">
+              {FX_SLOTS.map((s) => {
+                const v = own.effects?.[s.id];
+                const picked = shown.effects?.[s.id];
+                const tune = tuneOf(s.id);
+                return (
+                  <div key={s.id} className="sp-fx">
+                    <div className="sp-sound">
+                      <span>{s.name}</span>
+                      <select
+                        aria-label={`Pixel effect for ${s.name}`}
+                        data-testid={`fx-${s.id}`}
+                        value={v === undefined ? '*' : v}
+                        onChange={(e) => setFx(s.id, e.target.value === '*' ? undefined : e.target.value)}
+                      >
+                        <option value="*">{at === 'block' && p.look.effects?.[s.id] ? `Same as the video (${effectName(p.look.effects[s.id]!)})` : 'None'}</option>
+                        {at === 'block' && p.look.effects?.[s.id] && <option value="">None</option>}
+                        {PIXEL_EFFECTS.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" className="btn" disabled={!picked} aria-expanded={tuning === s.id} data-testid={`fx-tune-${s.id}`} onClick={() => setTuning(tuning === s.id ? null : s.id)}>
+                        {tuning === s.id ? 'Done' : 'Change'}
+                      </button>
+                    </div>
+                    {picked && tuning === s.id && (
+                      <div className="sp-fx-tune" data-testid={`fx-tuning-${s.id}`}>
+                        <Slider label="Size" value={tune.size ?? 1} min={FX_TUNE_LIMITS.size[0]} max={FX_TUNE_LIMITS.size[1]} step={0.1} unit="×" onChange={(n) => setTune(s.id, 'size', n === 1 ? undefined : n)} />
+                        <Slider label="Speed" value={tune.speed ?? 1} min={FX_TUNE_LIMITS.speed[0]} max={FX_TUNE_LIMITS.speed[1]} step={0.1} unit="×" onChange={(n) => setTune(s.id, 'speed', n === 1 ? undefined : n)} />
+                        <Slider label="Start later" value={tune.delay ?? 0} min={FX_TUNE_LIMITS.delay[0]} max={FX_TUNE_LIMITS.delay[1]} step={0.1} unit="s" onChange={(n) => setTune(s.id, 'delay', n || undefined)} />
+                        <Slider label="Left / right" value={tune.x ?? 0} min={FX_TUNE_LIMITS.x[0]} max={FX_TUNE_LIMITS.x[1]} step={10} onChange={(n) => setTune(s.id, 'x', n || undefined)} />
+                        <Slider label="Up / down" value={tune.y ?? 0} min={FX_TUNE_LIMITS.y[0]} max={FX_TUNE_LIMITS.y[1]} step={10} onChange={(n) => setTune(s.id, 'y', n || undefined)} />
+                        <Colour label="Colour" value={tune.colour} onChange={(c) => setTune(s.id, 'colour', c)} />
+                        <button type="button" className="btn" onClick={() => resetTune(s.id)}>
+                          Back to its own
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {!fxPicked && (
+              <div className="qz-row">
+                <button type="button" className="btn" data-testid="fx-try" onClick={() => set((l) => ({ ...l, fxOn: true, effects: { ...FX_SUGGESTED } }))}>
+                  Try pixel effects
+                </button>
               </div>
-            );
-          })}
-        </div>
-        <div className="qz-row">
-          <button type="button" className="btn" data-testid="fx-try" onClick={() => set((l) => ({ ...l, effects: { ...FX_SUGGESTED } }))}>
-            Try pixel effects
-          </button>
-          <button type="button" className="btn" data-testid="fx-off" disabled={!fxOn} onClick={() => set((l) => ({ ...l, effects: at === 'block' ? Object.fromEntries(FX_SLOTS.map((x) => [x.id, ''])) : undefined }))}>
-            Turn all off
-          </button>
-        </div>
+            )}
+          </>
+        ) : (
+          <div className="qz-row">
+            <button type="button" className="btn" data-testid="fx-try" onClick={() => set((l) => ({ ...l, fxOn: true, effects: fxPicked ? l.effects : { ...FX_SUGGESTED } }))}>
+              {fxPicked ? 'Turn on your picked effects' : 'Try pixel effects'}
+            </button>
+          </div>
+        )}
       </Fold>
       {index < 0 && !block && <p className="qz-muted sp-foot">Pick a block on the timeline to style just that block.</p>}
     </div>

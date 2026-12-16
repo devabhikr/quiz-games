@@ -8,7 +8,7 @@
  * answer shows); an element's style only says how it looks and in which way
  * it comes in, so anything you pick still comes in on cue.
  */
-import type { FxSlot } from './effects';
+import type { FxSlot, FxTune } from './effects';
 
 /** The parts of a scene you can tap on the preview and change. */
 export type Role = 'background' | 'question' | 'option' | 'timer' | 'badge' | 'picture' | 'title';
@@ -76,7 +76,18 @@ export interface Look {
   sounds?: Partial<Record<SoundSlot, string>>;
   /** Pixel effect at each moment (library id; '' or missing = none). */
   effects?: Partial<Record<FxSlot, string>>;
+  /** The Pixel effects switch (missing = the video's choice; off for the video). */
+  fxOn?: boolean;
+  /** Changes to each moment's effect (size, speed, start, place, colour). */
+  fxTune?: Partial<Record<FxSlot, FxTune>>;
   el?: Partial<Record<Role, ElementStyle>>;
+}
+
+function mergeTunes(a: Look['fxTune'], b: Look['fxTune']): Look['fxTune'] {
+  if (!a || !b) return b ?? a;
+  const out: NonNullable<Look['fxTune']> = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k as FxSlot] = { ...a[k as FxSlot], ...v };
+  return out;
 }
 
 /** The block's own look over the whole video's look (each part merged field by field). */
@@ -91,6 +102,8 @@ export function mergeLooks(base: Look | undefined, over: Look | undefined): Look
     bg: over.bg ?? base.bg,
     sounds: { ...base.sounds, ...over.sounds },
     effects: { ...base.effects, ...over.effects },
+    fxOn: over.fxOn ?? base.fxOn,
+    fxTune: mergeTunes(base.fxTune, over.fxTune),
     el,
   };
 }

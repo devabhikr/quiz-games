@@ -3,7 +3,10 @@
  * sparkle burst, falling stars, a puff of smoke, a comic POW) from pixelfx
  * (MIT, see `vendor/pixelfx/NOTICE.md`), played on top of the scene at a
  * moment the game already has: the intro, the round card, the right answer,
- * Dinko's wrong guess and the ending. They are off until you pick one.
+ * Dinko's wrong guess and the ending. They stay off until the Pixel effects
+ * switch is on, and then an effect takes the place of the game's own confetti
+ * at that moment instead of playing on top of it. Each moment's effect can be
+ * changed: size, speed, a later start, where it sits and a colour.
  *
  * Each effect is simulated in its own small pixel picture and drawn scaled up
  * with hard pixel edges. It is stepped at a fixed 120 steps a second from the
@@ -62,17 +65,46 @@ export function fxSlotOf(src: string, template: string): FxSlot | null {
   return null;
 }
 
-/** One effect on the timeline: what, when it starts, and the end of its scene (it fades out there). */
+/** Changes to one moment's effect (all optional; missing = the effect's own). */
+export interface FxTune {
+  /** Bigger or smaller (1 = its own size). */
+  size?: number;
+  /** Faster or slower (1 = its own speed). */
+  speed?: number;
+  /** Seconds after the moment that it starts. */
+  delay?: number;
+  /** Moves it across and down, in page pixels. */
+  x?: number;
+  y?: number;
+  /** Paints it in this colour (keeping its light and dark). */
+  colour?: string;
+}
+
+export const FX_TUNE_LIMITS = {
+  size: [0.4, 2.5],
+  speed: [0.4, 2.5],
+  delay: [0, 3],
+  x: [-900, 900],
+  y: [-900, 900],
+} as const;
+
+const clampTo = (v: number | undefined, [lo, hi]: readonly [number, number], d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+
+/** One effect on the timeline: what, when it starts, the end of its scene (it is gone by then) and its changes. */
 export interface FxCue {
   id: string;
   start: number;
   until: number;
+  tune?: FxTune;
 }
 
+/** Whether the effects play for this look (the switch is on). */
+export const fxLive = (look: { fxOn?: boolean }) => look.fxOn === true;
+
 /** How long an effect plays. */
-export const fxLength = (id: string) => {
+export const fxLength = (id: string, tune?: FxTune) => {
   const e = pixelEffect(id);
-  return e ? MODULES[e.id].meta.duration : 0;
+  return e ? MODULES[e.id].meta.duration / clampTo(tune?.speed, FX_TUNE_LIMITS.speed, 1) : 0;
 };
 
 const FADE = 0.3;
@@ -86,10 +118,10 @@ function anchor(spot: Spot): { x: number; y: number } {
     case 'sky':
       return { x: W / 2, y: H * (tall ? 0.3 : 0.34) };
     case 'dinko': {
-      // On Dinko, where this frame drew him.
+      // Beside Dinko's head, where this frame drew him, so it never covers his own animation.
       const d = hostSpots.dinko;
-      if (d) return { x: d.x, y: d.y + d.size * 0.25 };
-      return tall ? { x: 920, y: 1700 } : { x: 1780, y: 960 };
+      if (d) return { x: d.x - d.size * 0.62 * (d.x > W / 2 ? 1 : -1), y: d.y - d.size * 0.32 };
+      return tall ? { x: 700, y: 1500 } : { x: 1530, y: 780 };
     }
     default:
       return { x: W / 2, y: H * (tall ? 0.55 : 0.62) };
@@ -123,17 +155,37 @@ function liveFor(cue: FxCue, e: PixelEffect, steps: number): Live {
   return l;
 }
 
+/** Paints the effect's pixels in one colour, keeping how light or dark each is. */
+function tint(data: Uint8ClampedArray, colour: string) {
+  const m = /^#([0-9a-f]{6})$/i.exec(colour);
+  if (!m) return;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const k = (0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]) / 160;
+    data[i] = Math.min(255, r * k);
+    data[i + 1] = Math.min(255, g * k);
+    data[i + 2] = Math.min(255, b * k);
+  }
+}
+
 /** Draws every effect that is playing at time t, on top of the scene. */
 export function drawEffects(c: Ctx, cues: FxCue[] | undefined, t: number, make: MakeCanvas) {
   if (!cues?.length) return;
   for (const cue of cues) {
     const e = pixelEffect(cue.id);
     if (!e) continue;
+    const tune = cue.tune ?? {};
+    const speed = clampTo(tune.speed, FX_TUNE_LIMITS.speed, 1);
     const lt = t - cue.start;
-    const len = fxLength(cue.id);
-    if (lt < 0 || lt >= len || t >= cue.until + FADE) continue;
-    const fade = t > cue.until ? 1 - (t - cue.until) / FADE : 1;
-    const l = liveFor(cue, e, Math.floor(lt / STEP + 1e-6));
+    const len = fxLength(cue.id, tune);
+    // It is gone by the end of its scene, so it never runs into the next one.
+    if (lt < 0 || lt >= len || t >= cue.until) continue;
+    const fade = Math.min(1, (cue.until - t) / FADE);
+    const l = liveFor(cue, e, Math.floor((lt * speed) / STEP + 1e-6));
     const { w, h } = l.frame;
     clearFrame(l.frame);
     l.fx.draw(l.frame);
@@ -142,10 +194,12 @@ export function drawEffects(c: Ctx, cues: FxCue[] | undefined, t: number, make: 
     const img = g?.createImageData(w, h);
     if (!g || !img || !(img.data instanceof Uint8ClampedArray)) continue;
     composite(l.frame, img.data, null);
+    if (tune.colour) tint(img.data, tune.colour);
     g.putImageData(img, 0, 0);
-    const px = e.px * (isTall() ? 0.8 : 1);
+    const px = e.px * (isTall() ? 0.8 : 1) * clampTo(tune.size, FX_TUNE_LIMITS.size, 1);
     const [ox, oy] = MODULES[e.id].meta.origin;
-    const at = anchor(e.spot);
+    const a0 = anchor(e.spot);
+    const at = { x: a0.x + clampTo(tune.x, FX_TUNE_LIMITS.x, 0), y: a0.y + clampTo(tune.y, FX_TUNE_LIMITS.y, 0) };
     c.save();
     c.globalAlpha *= Math.max(0, fade);
     c.imageSmoothingEnabled = false;

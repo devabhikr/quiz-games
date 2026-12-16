@@ -20,8 +20,9 @@ const noop = () => {};
 const opened = (html: string) => [...html.matchAll(/aria-expanded="true"/g)].length;
 const sections = (html: string) => [...html.matchAll(/class="fold-head"/g)].length;
 
-function style(role: 'background' | 'question' = 'background') {
-  const p = startProject('x', 'gk4', true);
+function style(role: 'background' | 'question' = 'background', look: Record<string, unknown> = {}) {
+  const p0 = startProject('x', 'gk4', true);
+  const p = { ...p0, look: { ...p0.look, ...look } };
   const block = p.blocks.find((b) => b.template === 'gk4')!;
   return renderToStaticMarkup(createElement(StylePanel, { p, block, role, setRole: noop, scope: 'block', setScope: noop, setLook: noop, copyToRounds: noop }));
 }
@@ -50,8 +51,19 @@ describe('side panel sections', () => {
     store.set('quiz-games-open-style', 'effects');
     const html = style();
     expect(html).toContain('Try pixel effects');
+    expect(html).toContain('data-testid="fx-switch-on"');
+    // Off: the effect pickers stay out of the way.
+    expect(html).not.toContain('Dinko was wrong');
+  });
+
+  it('with the switch on, each moment has its effect and a way to change it', () => {
+    store.set('quiz-games-open-style', 'effects');
+    const html = style('background', { fxOn: true, effects: { right: 'confetti' } });
+    expect(html).toMatch(/fold-sum">On · 1 picked/);
+    expect(html).toContain('Same as the video (On)');
     expect(html).toContain('Dinko was wrong');
     expect(html).toContain('Puff of smoke');
+    expect(html).toContain('data-testid="fx-tune-right"');
   });
 
   it('a closed section still says what is picked', () => {
