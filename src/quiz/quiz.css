@@ -1414,3 +1414,134 @@ select {
 .tl-voice.dinko {
   background: #8fe388;
 }
+
+/* ------------------------------------------------ sections that fold away */
+.bp section.fold {
+  padding: 0;
+  gap: 0;
+}
+.fold-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fold-head:hover {
+  background: var(--panel-2);
+}
+.fold-arrow {
+  flex: none;
+  color: var(--text-2);
+  transition: transform 0.15s;
+}
+.fold.open > .fold-head .fold-arrow {
+  transform: rotate(90deg);
+}
+.fold-title {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+.fold.open > .fold-head .fold-title {
+  color: var(--text);
+}
+.fold-sum {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 14px 14px;
+}
+/* A section inside another one (a part's options). */
+.bp section.fold.small {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.fold.small > .fold-head {
+  min-height: 38px;
+  padding: 8px 10px;
+}
+.fold.small > .fold-head .fold-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.fold.small > .fold-body {
+  padding: 2px 10px 12px;
+}
+.fold.small + .fold.small {
+  margin-top: -4px;
+}
+
+/* ------------------------------------------------- keep the timeline in reach */
+/* Big screens: the side panel scrolls on its own, the page never grows, and
+   the timeline stays on screen. */
+@media (min-width: 901px) {
+  .qz.ed {
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top top' 'note note' 'side stage' 'tl tl';
+  }
+  .ed > .ed-main {
+    display: contents;
+  }
+  .ed > .qz-top {
+    grid-area: top;
+  }
+  .ed > .qz-note {
+    grid-area: note;
+  }
+  .ed-side {
+    grid-area: side;
+    min-height: 0;
+  }
+  .ed-stage {
+    grid-area: stage;
+    min-height: 0;
+  }
+  .ed > .tl {
+    grid-area: tl;
+    min-width: 0;
+  }
+}
+/* A tall screen (a tablet or a phone in desktop mode): the timeline sits right
+   under the preview instead of at the very bottom. */
+@media (min-width: 901px) and (orientation: portrait) {
+  .qz.ed {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: 'top top' 'note note' 'side stage' 'side tl' 'side .';
+    /* If the preview and timeline don't fit, the page scrolls instead of cutting them. */
+    overflow-y: auto;
+  }
+  .ed-stage {
+    overflow: visible;
+  }
+  .ed > .tl {
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}

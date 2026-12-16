@@ -4,6 +4,7 @@
  * cards, or the hosts' lines).
  */
 import { memo } from 'react';
+import { Fold, useFolds } from './Fold';
 import { isGame, isRound, newCard, rememberSting, STING_STYLES, type StingBlock, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
 import { templateOf } from '../templates';
 import { GameCards } from './GameCards';
@@ -23,9 +24,19 @@ interface Props {
   onFocusCard: (cardId: string) => void;
 }
 
+/** The closed Settings header: the main choices at a glance. */
+function settingsSum(b: Block): string {
+  const bits: string[] = [];
+  if (isRound(b)) bits.push(wordsFor('en').roundTitle(b.difficulty));
+  if (!b.voice) bits.push('no voice');
+  if (!b.music) bits.push('no music');
+  return bits.join(' · ');
+}
+
 export const BlockPanel = memo(function BlockPanel({ p, block, index, before, setBlock, onMove, onCopy, onDelete, onFocusCard }: Props) {
   const tpl = templateOf(block.template);
   const change = <B extends Block>(f: (b: B) => B) => setBlock(block.id, (b) => f(b as B));
+  const folds = useFolds('block', 'content');
   return (
     <div className="bp" data-testid="block-panel">
       <div className="bp-head" style={{ ['--c' as string]: tpl.colour }}>
@@ -49,8 +60,7 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
         </button>
       </div>
 
-      <section className="bp-settings" data-testid="block-settings">
-        <h3>Settings</h3>
+      <Fold title="Settings" summary={settingsSum(block)} testid="block-settings" {...folds.fold('settings')}>
         {isRound(block) && <RoundSettings b={block} change={change} />}
         {block.template === 'intro' && <IntroSettings p={p} b={block} change={change} />}
         {block.template === 'outro' && (
@@ -63,10 +73,9 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
           <Toggle on={block.voice} label="Hosts read it aloud" onChange={(v) => change((b) => ({ ...b, voice: v }))} />
           <Toggle on={block.music} label="Music" onChange={(v) => change((b) => ({ ...b, music: v }))} />
         </div>
-      </section>
+      </Fold>
 
-      <section className="bp-content">
-        <h3>{isRound(block) ? 'Questions' : block.template === 'sting' ? 'Channel intro' : 'What the hosts say'}</h3>
+      <Fold title={isRound(block) ? 'Questions' : block.template === 'sting' ? 'Channel intro' : 'What the hosts say'} summary={isRound(block) ? `${block.cards.length} ${block.cards.length === 1 ? "question" : "questions"}` : undefined} testid="block-content" {...folds.fold('content')}>
         {block.template === 'gk4' ? (
           <QuestionCards block={block} before={before} change={change} onFocusCard={onFocusCard} />
         ) : isGame(block) && tpl.game ? (
@@ -76,7 +85,7 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
         ) : (
           <Lines lines={block.lines} change={(f) => change<IntroBlock | OutroBlock>((b) => ({ ...b, lines: f(b.lines) }))} />
         )}
-      </section>
+      </Fold>
     </div>
   );
 });
