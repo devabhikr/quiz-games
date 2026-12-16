@@ -11,7 +11,8 @@ describe('starting a video from a game', () => {
   it.each(GAME_KINDS)('%s: intro, Easy, Medium and Hard rounds, ending', (kind) => {
     const p = startProject('x', kind, true);
     expect(p.title).toBe(GAME_TITLES[kind]);
-    expect(p.blocks[0].template).toBe('intro');
+    expect(p.blocks[0].template).toBe('sting');
+    expect(p.blocks[1].template).toBe('intro');
     expect(p.blocks.at(-1)!.template).toBe('outro');
     const rounds = p.blocks.filter((b) => b.template === kind);
     expect(rounds.length).toBe(3);
@@ -42,7 +43,7 @@ describe('telling saved videos apart', () => {
 
   it('lists a mixed video’s games once each, in order', () => {
     const p = startProject('x', 'tf', true);
-    p.blocks.splice(2, 0, startProject('y', 'gk4', true).blocks[1]);
+    p.blocks.splice(3, 0, startProject('y', 'gk4', true).blocks[2]);
     expect(gamesIn(p)).toEqual(['True or False', '4-option GK']);
   });
 });

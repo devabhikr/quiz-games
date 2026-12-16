@@ -27,13 +27,38 @@ The page is a small video editor, like Filmora but with no keyframes: every bloc
 
 Zubo (the smart penguin) and Dinko (the goofy baby dino) are simple stand-in drawings made of parts. Replace any part with your own PNG (all the same size, for example 400 × 400): body, eyes, closed eyes, 3 mouths (closed, half, open; picked by how loud the voice is), the arm (it turns around the shoulder point to wave) and the thumbs-up arm. Before voices are made, the hosts mime their lines at a guessed speed.
 
-Export makes an MP4 (or WebM) at 720p or 1080p. Videos are saved in the browser; older quizzes made with the question sheet open as blocks.
+Export makes an MP4 (or WebM), 4K at 60 fps by default. Videos are saved in the browser; older quizzes made with the question sheet open as blocks.
+
+### Style: tap a part to change its look
+
+Every video starts with a 5-second **channel intro** (pop, paint splash or flying stars, with your channel name). Pick another style or delete the block; new videos remember your choice.
+
+The **Style** tab (next to Content) changes how a video looks without touching its questions:
+
+- **Tap a part on the preview** (question, answers, timer, picture, badges, title or the background) and its options open. **Drag** it to move it; sliders move it and size it, and "Back to its place" undoes that.
+- **Library**: 12 box styles, 13 backgrounds (or your own picture), 8 timers and loaders, 12 fonts, 10 entrances, 8 text animations and 4 round title cards. Each section is its own small file in `src/quiz/look/`, so adding a style is adding one entry.
+- **Presets** set a matching box, font, colours, timer and animations in one tap. "Save as my template" keeps your own look; "Use on every round" copies it to all rounds.
+- **This block / Whole video**: style one round (so Easy, Medium and Hard can each look different) or the whole video.
+- **Scene templates**: the 4-option game has four layouts (picture left, picture right, small picture with a grid, answers in a row).
+- **Sounds**: swap or silence each game sound (whoosh, pop, tick, right, wrong…) from the sound gallery. Every sound is made in code for this app, or is our own music made from CC0 (public domain) recordings; the gallery says which.
+- The fonts are Google Fonts under the SIL Open Font License, loaded from Google Fonts; videos wait for them before exporting.
+
+The game template still owns the timing: a part's style only says how it looks and how it comes in.
+
+### Scene and voice tracks
+
+Under the blocks, the timeline has a **scenes** row (drag a question's right edge to give it more or less time to think, 2 to 30 seconds) and a **voices** row (when Zubo and Dinko talk; click one to jump there).
+
+### Shorts
+
+Export has **Long video** and **Short**. A Short is vertical (9:16), one round with up to the questions you pick, a minute or less, 4K at 60 fps by default. The wide video sits in the middle of the tall screen over a blurred copy, with your title above.
 
 ## Where the code is
 
 - `src/quiz/templates/` one file per block template: `intro.ts`, `gk4.ts` (4-option GK round), `outro.ts`. Each says how its block is timed (`build`) and drawn (`draw`). `index.ts` lists them.
 - `src/quiz/draw/` drawing helpers shared by the templates (`kit.ts`) and the hosts (`hosts.ts`).
-- `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`.
+- `src/quiz/editor/` the editor's parts: `Timeline.tsx`, `BlockPanel.tsx`, `QuestionCards.tsx`, `StylePanel.tsx`.
+- `src/quiz/look/` the style library: `boxes.ts`, `backgrounds.ts`, `timers.ts`, `fonts.ts`, `motion.ts` (entrances, text animations), `cards.ts` (round title cards), `sounds.ts`, `presets.ts`; `active.ts` applies a look while a scene is drawn. `src/quiz/shorts.ts` makes Shorts.
 - `src/quiz/model.ts` (the project, blocks, cards, pasting a list), `timeline.ts` (lays the blocks out in time), `render.ts` (draws a frame), `talk.ts` (mouth movement), `mascot.ts`, `sound.ts` (voices, effects, music), `storage.ts`, `QuizApp.tsx` (the page).
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
 - `public/sounds/music/` background music (made from CC0 instrument recordings).

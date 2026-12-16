@@ -1,0 +1,493 @@
+/**
+ * The Style panel: change how a block (or the whole video) looks, part by
+ * part, like Canva. Tap a part on the preview (or a chip here) and its
+ * choices show: box styles, colours, fonts, how it comes in, its text
+ * animation and its place. Presets set everything at once; "My templates"
+ * keeps looks you made for later. All choices come from the library in
+ * `look/`, so adding an entry there adds it here.
+ */
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { isRound, type Block, type QuizProject } from '../model';
+import { templateOf } from '../templates';
+import { GK_LAYOUTS } from '../templates/gk4';
+import { BACKGROUNDS, backgroundStyle } from '../look/backgrounds';
+import { BOXES } from '../look/boxes';
+import { CARDS } from '../look/cards';
+import { FONTS } from '../look/fonts';
+import { ENTRANCES, TEXT_ANIMS } from '../look/motion';
+import { LOOK_PRESETS, loadMyLooks, QUICK_STYLES, saveMyLooks, type MyLook } from '../look/presets';
+import { EFFECTS } from '../look/sounds';
+import { TIMERS, type TimerState } from '../look/timers';
+import { cleanStyle, mergeLooks, ROLES, SOUND_SLOTS, type ElementStyle, type Look, type Role } from '../look/types';
+import { QuizPlayer } from '../sound';
+
+export type Scope = 'block' | 'video';
+
+interface Props {
+  p: QuizProject;
+  block: Block | null;
+  role: Role;
+  setRole: (r: Role) => void;
+  scope: Scope;
+  setScope: (s: Scope) => void;
+  /** Changes the look of the block (or the video when block is null). */
+  setLook: (scope: Scope, f: (l: Look) => Look) => void;
+  /** Gives every round of the same game this block's look. */
+  copyToRounds: () => void;
+}
+
+/** Roles each kind of block has (others don't show). */
+function rolesOf(b: Block | null): Role[] {
+  if (!b) return ROLES.map((r) => r.id);
+  if (b.template === 'sting') return ['background', 'title'];
+  if (b.template === 'intro' || b.template === 'outro') return ['background'];
+  if (b.template === 'gk4') return ['background', 'question', 'option', 'timer', 'badge', 'picture', 'title'];
+  return ['background', 'question', 'option', 'timer', 'badge', 'picture', 'title'];
+}
+
+// ------------------------------------------------------------- little pictures
+
+const TW = 160;
+const TH = 90;
+
+/** A small canvas that draws a library entry once. */
+function Thumb({ draw, label }: { draw: (c: CanvasRenderingContext2D) => void; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current?.getContext('2d');
+    if (!c) return;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, TW, TH);
+    try {
+      draw(c);
+    } catch {
+      /* a broken entry shows blank instead of breaking the panel */
+    }
+  }, [draw]);
+  return <canvas ref={ref} width={TW} height={TH} aria-label={label} />;
+}
+
+const boxThumb = (id: string, fill: string) => (c: CanvasRenderingContext2D) => {
+  c.fillStyle = '#5b3cc4';
+  c.fillRect(0, 0, TW, TH);
+  const box = BOXES.find((b) => b.id === id)!;
+  box.draw(c, 22, 22, 116, 42, { fill, r: 14, depth: 5, edge: 'rgba(0,0,0,0.25)' });
+};
+const bgThumb = (id: string, colours?: [string, string]) => (c: CanvasRenderingContext2D) => {
+  const bg = backgroundStyle(id)!;
+  c.scale(TW / 1920, TH / 1080);
+  bg.draw(c, 1.5, colours ?? bg.colours);
+};
+const sample: TimerState = { left: 0.6, secs: 4, think: 6, lt: 2.2, hurry: false, colour: '#2ecc71' };
+const timerThumb = (id: string) => (c: CanvasRenderingContext2D) => {
+  c.fillStyle = '#5b3cc4';
+  c.fillRect(0, 0, TW, TH);
+  c.save();
+  c.scale(0.16, 0.16);
+  TIMERS.find((t) => t.id === id)!.draw(c, 120, 240, 760, 48, sample);
+  c.restore();
+};
+
+// ------------------------------------------------------------- pieces
+
+function Chips<T extends string>({ items, value, onPick, own = "Game's own", label }: { items: { id: T; name: string }[]; value: T | undefined; onPick: (v: T | undefined) => void; own?: string | null; label: string }) {
+  return (
+    <div className="sp-chips" role="radiogroup" aria-label={label}>
+      {own !== null && (
+        <button type="button" role="radio" aria-checked={!value} className={`sp-chip${!value ? ' on' : ''}`} onClick={() => onPick(undefined)}>
+          {own}
+        </button>
+      )}
+      {items.map((x) => (
+        <button key={x.id} type="button" role="radio" aria-checked={value === x.id} className={`sp-chip${value === x.id ? ' on' : ''}`} onClick={() => onPick(x.id)}>
+          {x.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Gallery({ items, value, onPick, label }: { items: { id: string; name: string; draw: (c: CanvasRenderingContext2D) => void }[]; value: string | undefined; onPick: (v: string | undefined) => void; label: string }) {
+  return (
+    <div className="sp-gallery" role="radiogroup" aria-label={label}>
+      <button type="button" role="radio" aria-checked={!value} className={`sp-tile own${!value ? ' on' : ''}`} onClick={() => onPick(undefined)}>
+        <span className="sp-own">Game's own</span>
+      </button>
+      {items.map((x) => (
+        <button key={x.id} type="button" role="radio" aria-checked={value === x.id} className={`sp-tile${value === x.id ? ' on' : ''}`} onClick={() => onPick(x.id)} title={x.name}>
+          <Thumb draw={x.draw} label={x.name} />
+          <small>{x.name}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Colour({ label, value, onChange }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void }) {
+  return (
+    <label className="sp-colour">
+      <input type="color" value={value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} onChange={(e) => onChange(e.target.value)} aria-label={label} />
+      <span>{label}</span>
+      {value && (
+        <button type="button" className="sp-x" onClick={() => onChange(undefined)} aria-label={`Reset ${label}`}>
+          ×
+        </button>
+      )}
+    </label>
+  );
+}
+
+function Slider({ label, value, min, max, step, onChange, unit = '' }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; unit?: string }) {
+  return (
+    <label className="sp-slider">
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <b>
+        {Math.round(value * 100) / 100}
+        {unit}
+      </b>
+    </label>
+  );
+}
+
+// ------------------------------------------------------------- the panel
+
+export const StylePanel = memo(function StylePanel({ p, block, role, setRole, scope, setScope, setLook, copyToRounds }: Props) {
+  const index = block ? p.blocks.findIndex((b) => b.id === block.id) : -1;
+  const at: Scope = block ? scope : 'video';
+  /** What shows on screen for this block (video look, then the block's own). */
+  const shown = useMemo(() => mergeLooks(p.look, block?.look), [p.look, block?.look]);
+  const own = at === 'video' ? p.look : (block?.look ?? {});
+  const roles = rolesOf(block);
+  const r = roles.includes(role) ? role : roles[0];
+  const el: ElementStyle = shown.el?.[r] ?? {};
+  const set = (f: (l: Look) => Look) => setLook(at, f);
+  const setEl = (patch: Partial<ElementStyle>) =>
+    set((l) => {
+      const next = cleanStyle({ ...(l.el?.[r] ?? {}), ...patch });
+      const all = { ...l.el };
+      if (next) all[r] = next;
+      else delete all[r];
+      return { ...l, el: all };
+    });
+  const [mine, setMine] = useState<MyLook[]>(() => loadMyLooks());
+  const player = useRef<QuizPlayer | null>(null);
+  const hear = (src: string) => {
+    player.current ??= new QuizPlayer();
+    void player.current.play([{ src, start: 0, volume: 0.8 }], 0, 4).catch(() => undefined);
+  };
+  const tpl = block ? templateOf(block.template) : null;
+  const roleInfo = ROLES.find((x) => x.id === r)!;
+  const textRole = r === 'question' || r === 'option' || r === 'title' || r === 'badge';
+  const boxRole = r === 'question' || r === 'option' || r === 'badge' || r === 'picture';
+
+  return (
+    <div className="bp sp" data-testid="style-panel">
+      <div className="bp-head">
+        <div>
+          <b>Style{tpl ? `: ${tpl.name}` : ': whole video'}</b>
+          <small>Tap a part of the picture to change it. Drag it to move it.</small>
+        </div>
+      </div>
+
+      {block && (
+        <section className="sp-scope">
+          <div className="seg" role="radiogroup" aria-label="Change">
+            <button type="button" className={at === 'block' ? 'on' : ''} onClick={() => setScope('block')}>
+              This block
+            </button>
+            <button type="button" className={at === 'video' ? 'on' : ''} onClick={() => setScope('video')}>
+              Whole video
+            </button>
+          </div>
+          <small className="qz-muted">{at === 'block' ? 'Changes here are for this block only.' : 'Changes here are for every block (a block’s own choices stay on top).'}</small>
+        </section>
+      )}
+
+      <section>
+        <h3>Presets</h3>
+        <div className="sp-presets">
+          {LOOK_PRESETS.map((x) => (
+            <button key={x.id} type="button" className="sp-preset" onClick={() => set(() => structuredClone(x.look))} title={`Use the ${x.name} look`}>
+              <span className="sp-swatch">
+                {x.swatch.map((s, i) => (
+                  <i key={i} style={{ background: s }} />
+                ))}
+              </span>
+              {x.name}
+            </button>
+          ))}
+        </div>
+        {mine.length > 0 && (
+          <>
+            <h4>My templates</h4>
+            <div className="sp-presets">
+              {mine.map((x) => (
+                <span key={x.id} className="sp-mine">
+                  <button type="button" className="sp-preset" onClick={() => set(() => structuredClone(x.look))} title={`Use ${x.name} (made on ${x.game})`}>
+                    {x.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="sp-x"
+                    aria-label={`Delete ${x.name}`}
+                    onClick={() => {
+                      if (!confirm(`Delete your template "${x.name}"?`)) return;
+                      const list = mine.filter((m) => m.id !== x.id);
+                      saveMyLooks(list);
+                      setMine(list);
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="qz-row sp-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              const name = prompt('Name your template', tpl ? `My ${tpl.name}` : 'My look')?.trim();
+              if (!name) return;
+              const list = [...mine, { id: Math.random().toString(36).slice(2, 10), name, look: structuredClone(shown), game: tpl?.name ?? 'Video' }];
+              saveMyLooks(list);
+              setMine(list);
+            }}
+          >
+            Save as my template
+          </button>
+          {block && isRound(block) && (
+            <button type="button" className="btn" onClick={copyToRounds} title="Give every round of this game this look">
+              Use on every round
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn"
+            disabled={!Object.keys(own).length}
+            onClick={() => {
+              if (confirm(at === 'block' ? 'Take this block back to its game’s own look?' : 'Take the whole video back to each game’s own look?')) set(() => ({}));
+            }}
+          >
+            Reset look
+          </button>
+        </div>
+      </section>
+
+      {block && isRound(block) && (
+        <section>
+          <h3>Scene templates</h3>
+          {block.template === 'gk4' && <Chips label="Layout" items={GK_LAYOUTS} value={shown.layout} own={null} onPick={(v) => set((l) => ({ ...l, layout: v === 'classic' ? undefined : v }))} />}
+          <h4>Round card</h4>
+          <Chips label="Round card" items={CARDS} value={shown.card} onPick={(v) => set((l) => ({ ...l, card: v }))} />
+          <small className="qz-muted">The game sets the timing; these change where things sit and how the round card looks. Easy, Medium and Hard rounds can each have their own.</small>
+        </section>
+      )}
+
+      <section>
+        <h3>Parts</h3>
+        <div className="sp-roles" role="tablist" aria-label="Part">
+          {roles.map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={id === r} className={`sp-chip${id === r ? ' on' : ''}${shown.el?.[id] || (id === 'background' && shown.bg) || (id === 'timer' && shown.timer) ? ' set' : ''}`} onClick={() => setRole(id)}>
+              {ROLES.find((x) => x.id === id)!.name}
+            </button>
+          ))}
+        </div>
+        <small className="qz-muted">{roleInfo.hint}</small>
+      </section>
+
+      {r === 'background' && (
+        <section>
+          <h3>Background</h3>
+          <Gallery
+            label="Background"
+            items={[{ id: 'picture', name: 'Your picture', draw: (c) => ((c.fillStyle = '#444'), c.fillRect(0, 0, TW, TH), (c.fillStyle = '#ddd'), (c.font = '16px sans-serif'), c.fillText(p.background ? 'Your picture' : 'No picture yet', 16, 50)) }, ...BACKGROUNDS.map((b) => ({ id: b.id, name: b.name, draw: bgThumb(b.id) }))]}
+            value={shown.bg?.kind}
+            onPick={(v) => set((l) => ({ ...l, bg: v ? { kind: v, colours: v === 'picture' ? undefined : backgroundStyle(v)?.colours } : undefined }))}
+          />
+          {shown.bg && shown.bg.kind !== 'picture' && (
+            <div className="qz-row">
+              {[0, 1].map((i) => (
+                <Colour
+                  key={i}
+                  label={`Colour ${i + 1}`}
+                  value={(shown.bg!.colours ?? backgroundStyle(shown.bg!.kind)?.colours)?.[i]}
+                  onChange={(v) =>
+                    set((l) => {
+                      const kind = l.bg?.kind ?? shown.bg!.kind;
+                      const cs = [...(l.bg?.colours ?? shown.bg!.colours ?? backgroundStyle(kind)?.colours ?? ['#5b3cc4', '#ff7eb3'])] as [string, string];
+                      cs[i] = v ?? backgroundStyle(kind)?.colours[i] ?? cs[i];
+                      return { ...l, bg: { kind, colours: cs } };
+                    })
+                  }
+                />
+              ))}
+            </div>
+          )}
+          {shown.bg?.kind === 'picture' && !p.background && <p className="qz-warn">Add a picture in Video settings first.</p>}
+        </section>
+      )}
+
+      {r === 'timer' && (
+        <section>
+          <h3>Timer</h3>
+          <Gallery label="Timer" items={TIMERS.map((t) => ({ id: t.id, name: t.name, draw: timerThumb(t.id) }))} value={shown.timer} onPick={(v) => set((l) => ({ ...l, timer: v }))} />
+          <div className="qz-row">
+            <Colour label="Colour" value={el.fill} onChange={(v) => setEl({ fill: v })} />
+          </div>
+        </section>
+      )}
+
+      {QUICK_STYLES[r] && (
+        <section>
+          <h3>Quick styles</h3>
+          <div className="sp-presets">
+            {QUICK_STYLES[r]!.map((q) => (
+              <button key={q.name} type="button" className="sp-preset" onClick={() => setEl({ ...q.style })}>
+                <span className="sp-swatch">
+                  {(q.style.palette ?? [q.style.fill ?? '#ffffff', q.style.ink ?? '#1d2b53']).slice(0, 4).map((s, i) => (
+                    <i key={i} style={{ background: s }} />
+                  ))}
+                </span>
+                {q.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {boxRole && (
+        <section>
+          <h3>Box</h3>
+          <Gallery label="Box style" items={BOXES.map((b) => ({ id: b.id, name: b.name, draw: boxThumb(b.id, el.fill ?? (r === 'option' ? (el.palette?.[0] ?? '#3fa9f5') : '#ffffff')) }))} value={el.box ?? (shown.box && shown.box !== 'chunky' ? shown.box : undefined)} onPick={(v) => setEl({ box: v })} />
+          <div className="qz-row">
+            {r !== 'option' && <Colour label="Box colour" value={el.fill} onChange={(v) => setEl({ fill: v })} />}
+            {r !== 'picture' && <Colour label="Text colour" value={el.ink} onChange={(v) => setEl({ ink: v })} />}
+          </div>
+          {r === 'option' && (
+            <div className="qz-row">
+              {[0, 1, 2, 3].map((i) => (
+                <Colour
+                  key={i}
+                  label={'ABCD'[i]}
+                  value={el.palette?.[i]}
+                  onChange={(v) => {
+                    const pal = [...(el.palette ?? ['#ff7a59', '#3fa9f5', '#9b5de5', '#f5a524'])];
+                    pal[i] = v ?? ['#ff7a59', '#3fa9f5', '#9b5de5', '#f5a524'][i];
+                    setEl({ palette: pal });
+                  }}
+                />
+              ))}
+              {el.palette && (
+                <button type="button" className="btn" onClick={() => setEl({ palette: undefined })}>
+                  Game's colours
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {textRole && (
+        <section>
+          <h3>Font</h3>
+          <div className="sp-fonts" role="radiogroup" aria-label="Font">
+            <button type="button" className={`sp-chip${!el.font ? ' on' : ''}`} onClick={() => setEl({ font: undefined })}>
+              {shown.font ? 'Same as all' : "Game's own"}
+            </button>
+            {FONTS.map((f) => (
+              <button key={f.id} type="button" className={`sp-chip${el.font === f.id ? ' on' : ''}`} style={{ fontFamily: f.family, fontWeight: f.weight }} onClick={() => setEl({ font: f.id })}>
+                {f.name}
+              </button>
+            ))}
+          </div>
+          {r !== 'badge' && (
+            <>
+              <h4>Text animation</h4>
+              <Chips label="Text animation" items={TEXT_ANIMS.filter((x) => x.id !== 'none')} value={el.text} own="Still" onPick={(v) => setEl({ text: v })} />
+            </>
+          )}
+        </section>
+      )}
+
+      {r !== 'background' && (
+        <section>
+          <h3>How it comes in</h3>
+          <Chips label="Entrance" items={ENTRANCES} value={el.enter} onPick={(v) => setEl({ enter: v })} />
+          <h3>Place and size</h3>
+          <Slider label="Left / right" value={el.dx ?? 0} min={-600} max={600} step={5} unit=" px" onChange={(v) => setEl({ dx: v })} />
+          <Slider label="Up / down" value={el.dy ?? 0} min={-400} max={400} step={5} unit=" px" onChange={(v) => setEl({ dy: v })} />
+          <Slider label="Size" value={el.scale ?? 1} min={0.5} max={1.6} step={0.05} unit="×" onChange={(v) => setEl({ scale: v })} />
+          <button type="button" className="btn" disabled={!el.dx && !el.dy && (el.scale ?? 1) === 1} onClick={() => setEl({ dx: undefined, dy: undefined, scale: undefined })}>
+            Back to its place
+          </button>
+        </section>
+      )}
+
+      <section>
+        <h3>Whole {at === 'block' ? 'block' : 'video'}</h3>
+        <h4>Font for all text</h4>
+        <select aria-label="Font for all text" value={own.font ?? ''} onChange={(e) => set((l) => ({ ...l, font: e.target.value || undefined }))}>
+          <option value="">{at === 'block' && p.look.font ? 'Same as the video' : "Game's own"}</option>
+          {FONTS.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        <h4>Box style for all boxes</h4>
+        <select aria-label="Box style for all boxes" value={own.box ?? ''} onChange={(e) => set((l) => ({ ...l, box: e.target.value || undefined }))}>
+          <option value="">{at === 'block' && p.look.box ? 'Same as the video' : "Game's own"}</option>
+          {BOXES.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      <section>
+        <h3>Sounds</h3>
+        <small className="qz-muted">Every sound is made by the app itself, so it is free to use in your videos.</small>
+        <div className="sp-sounds">
+          {SOUND_SLOTS.map((s) => {
+            const v = shown.sounds?.[s.id];
+            const now = v === undefined ? s.src : v;
+            return (
+              <div key={s.id} className="sp-sound">
+                <span>{s.name}</span>
+                <select
+                  aria-label={`Sound for ${s.name}`}
+                  value={v === undefined ? '*' : v}
+                  onChange={(e) =>
+                    set((l) => {
+                      const sounds = { ...l.sounds };
+                      if (e.target.value === '*') delete sounds[s.id];
+                      else sounds[s.id] = e.target.value;
+                      return { ...l, sounds };
+                    })
+                  }
+                >
+                  <option value="*">Game's own</option>
+                  <option value="">No sound</option>
+                  {EFFECTS.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="btn icon" disabled={!now} aria-label={`Hear ${s.name}`} onClick={() => hear(now)}>
+                  ▶
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      {index < 0 && !block && <p className="qz-muted sp-foot">Pick a block on the timeline to style just that block.</p>}
+    </div>
+  );
+});

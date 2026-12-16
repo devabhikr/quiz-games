@@ -256,6 +256,119 @@ export const BUILTIN_SOUNDS: BuiltinSound[] = [
       return [normalize(L, 0.6), normalize(R, 0.6)];
     },
   },
+  // Added for the quiz sound gallery: all made from maths here too.
+  {
+    id: 'sfx:boing',
+    name: 'Boing',
+    kind: 'effect',
+    length: 0.6,
+    make: (sr) => {
+      const a = new Float32Array(Math.round(0.6 * sr));
+      let ph = 0;
+      for (let i = 0; i < a.length; i++) {
+        const t = i / sr;
+        ph += (2 * Math.PI * (180 + 120 * Math.sin(t * 38) * Math.exp(-t * 5) + 160 * t)) / sr;
+        a[i] = Math.sin(ph) * Math.exp(-t * 6) * Math.min(1, t / 0.003);
+      }
+      return mono(normalize(a, 0.7));
+    },
+  },
+  {
+    id: 'sfx:chime',
+    name: 'Chime',
+    kind: 'effect',
+    length: 1.4,
+    make: (sr) => {
+      const a = new Float32Array(Math.round(1.4 * sr));
+      const bell = [1, 0, 0.4, 0, 0.15];
+      tone(a, sr, 0, note(N.G5), 1.2, 0.5, bell, 3);
+      tone(a, sr, 0.12, note(N.C5 + 12), 1.2, 0.45, bell, 3);
+      return mono(normalize(a, 0.55));
+    },
+  },
+  {
+    id: 'sfx:buzzer',
+    name: 'Buzzer',
+    kind: 'effect',
+    length: 0.6,
+    make: (sr) => {
+      const a = new Float32Array(Math.round(0.6 * sr));
+      for (let i = 0; i < a.length; i++) {
+        const t = i / sr;
+        const saw = ((t * 110) % 1) * 2 - 1;
+        a[i] = saw * Math.min(1, t / 0.01) * Math.min(1, (0.6 - t) / 0.05);
+      }
+      return mono(normalize(a, 0.35));
+    },
+  },
+  {
+    id: 'sfx:coin',
+    name: 'Coin',
+    kind: 'effect',
+    length: 0.5,
+    make: (sr) => {
+      const a = new Float32Array(Math.round(0.5 * sr));
+      tone(a, sr, 0, note(N.E5 + 12), 0.08, 0.5, [1, 0, 0.3], 8);
+      tone(a, sr, 0.07, note(N.A4 + 24), 0.42, 0.5, [1, 0, 0.3], 7);
+      return mono(normalize(a, 0.5));
+    },
+  },
+  {
+    id: 'sfx:drumroll',
+    name: 'Drum roll',
+    kind: 'effect',
+    length: 1.6,
+    make: (sr) => {
+      const n = Math.round(1.6 * sr);
+      const a = new Float32Array(n);
+      for (let k = 0; k < 40; k++) {
+        const hit = noise(Math.round(0.05 * sr), sr, 300 + k, 150, () => 2400);
+        const i0 = Math.round(k * 0.034 * sr);
+        const amp = 0.4 + 0.6 * (k / 40);
+        for (let i = 0; i < hit.length && i0 + i < n; i++) a[i0 + i] += hit[i] * amp * Math.exp((-i / sr) * 40);
+      }
+      return mono(normalize(a, 0.55));
+    },
+  },
+  {
+    id: 'sfx:slide-up',
+    name: 'Slide whistle up',
+    kind: 'effect',
+    length: 0.7,
+    make: (sr) => {
+      const a = new Float32Array(Math.round(0.7 * sr));
+      let ph = 0;
+      for (let i = 0; i < a.length; i++) {
+        const t = i / sr;
+        ph += (2 * Math.PI * (500 + 1400 * (t / 0.7) ** 1.5)) / sr;
+        a[i] = Math.sin(ph) * Math.min(1, t / 0.03) * Math.min(1, (0.7 - t) / 0.08) * (1 + 0.1 * Math.sin(t * 40));
+      }
+      return mono(normalize(a, 0.45));
+    },
+  },
+  {
+    id: 'sfx:click',
+    name: 'Click',
+    kind: 'effect',
+    length: 0.08,
+    make: (sr) => {
+      const a = noise(Math.round(0.08 * sr), sr, 41, 1500, () => 8000);
+      for (let i = 0; i < a.length; i++) a[i] *= Math.exp((-i / sr) * 90);
+      return mono(normalize(a, 0.5));
+    },
+  },
+  {
+    id: 'sfx:bell',
+    name: 'Bell',
+    kind: 'effect',
+    length: 2,
+    make: (sr) => {
+      const a = new Float32Array(Math.round(2 * sr));
+      tone(a, sr, 0, note(N.C5), 2, 0.6, [1, 0.6, 0, 0.3, 0, 0.15], 2);
+      tone(a, sr, 0, note(N.C5) * 2.76, 1.2, 0.2, [1], 3);
+      return mono(normalize(a, 0.55));
+    },
+  },
   {
     id: 'sfx:tune-happy',
     name: 'Happy tune',

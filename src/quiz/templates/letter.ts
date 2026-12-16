@@ -9,7 +9,7 @@
  * without a picture shows its name on a colour.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { chunkyBox, easeInOut, easeOutBack, fitText, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx } from '../draw/kit';
+import { chunkyBox, easeInOut, easeOutBack, fitText, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import { capsuleTimer, confetti, explanationBox, gameHosts, gameTemplate, labelPill, levelCard, numberCoin, photoCard, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
@@ -148,7 +148,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const lang = p.voice.lang;
   const reveal = lt - tm.reveal;
   const fly = easeInOut(prog(reveal, 0, 0.6));
-  aqua(c, f.t, d.round);
+  themedBackground(c, f.p, f.a, f.t, () => aqua(c, f.t, d.round));
   const tileCol = d.round === 'easy' ? '#4fd0f5' : d.round === 'medium' ? '#ff8fc4' : '#a68dff';
   band(c, d.card.answer.trim() || WORDS[lang].category, f.t, prog(lt, tm.card, 0.5), d.round);
   numberCoin(c, d.n, prog(lt, tm.card + 0.2, 0.4), 86, 80, '#ffd23f');

@@ -1,14 +1,15 @@
 /**
  * Starting a new video from one game, and telling saved videos apart.
  */
-import { blankProject, isRound, newGame, newIntro, newOutro, newProject, ROUNDS, type GameId, type QuizProject, type TemplateId } from './model';
+import { blankProject, isRound, newGame, newIntro, newOutro, newProject, newSting, ROUNDS, type GameId, type QuizProject, type TemplateId } from './model';
 import { templateOf, TEMPLATES } from './templates';
 
 /** The games a video can be built from, in menu order (every round template). */
-export const GAME_KINDS: TemplateId[] = TEMPLATES.map((t) => t.id).filter((id) => id !== 'intro' && id !== 'outro');
+export const GAME_KINDS: TemplateId[] = TEMPLATES.map((t) => t.id).filter((id) => id !== 'sting' && id !== 'intro' && id !== 'outro');
 
 /** The title a new video gets (Zubo says it in the intro). */
 export const GAME_TITLES: Record<TemplateId, string> = {
+  sting: 'Quiz',
   intro: 'Quiz',
   outro: 'Quiz',
   gk4: 'General Knowledge Quiz',
@@ -26,6 +27,12 @@ export const GAME_TITLES: Record<TemplateId, string> = {
  * With samples the rounds hold example cards; without, each has 3 empty cards.
  */
 export function startProject(id: string, kind: TemplateId, sample: boolean): QuizProject {
+  const p = startBare(id, kind, sample);
+  // Every new video opens with the channel intro.
+  return { ...p, blocks: [newSting(), ...p.blocks] };
+}
+
+function startBare(id: string, kind: TemplateId, sample: boolean): QuizProject {
   if (kind === 'gk4') return sample ? newProject(id) : blankProject(id);
   const spec = templateOf(kind).game;
   if (!spec) return newProject(id);

@@ -9,7 +9,7 @@
  * Without a picture the statement sits big in the white card instead.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx } from '../draw/kit';
+import { bump, chunkyBox, clamp01, coverImage, cross, easeOutBack, easeOutCubic, fitText, H, INK, mix, prog, RIGHT, rr, textBlock, tick, W, withScale, WRONG, type Ctx, themedBackground } from '../draw/kit';
 import { capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
 
@@ -87,7 +87,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const { c, a, lt, p } = f;
   const w = WORDS[p.voice.lang];
   const tm = d.times;
-  checker(c, f.t, d.round);
+  themedBackground(c, f.p, f.a, f.t, () => checker(c, f.t, d.round));
   const img = d.card.picture ? a.images.get(d.card.picture) : undefined;
   const L = tfLayout(!!img);
   // When the explanation slides in, everything moves up to make room.

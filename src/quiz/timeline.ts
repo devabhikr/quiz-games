@@ -7,6 +7,7 @@ import { voiceKey, type QuizProject, type Speaker, type VoiceClip } from './mode
 import { questionCount, templateOf } from './templates';
 import type { Builder, QuizTimeline, Scene, SoundClip, VoiceLine } from './templates/types';
 import type { TalkSpan } from './talk';
+import { mergeLooks, SOUND_SLOTS, type Look } from './look/types';
 
 export type { QuizTimeline, Scene, SoundClip, VoiceLine } from './templates/types';
 export { talking, voiceLevel } from './talk';
@@ -26,6 +27,16 @@ export function clipFor(p: QuizProject, who: Speaker, text: string): VoiceClip |
 }
 
 const s3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** The style a block is drawn with: the video's style, then the block's own. */
+export const blockLook = (p: QuizProject, i: number): Look => mergeLooks(p.look, p.blocks[i]?.look);
+
+/** The sound that plays for a template's sound effect, after the style's sound choices ('' = none). */
+export function soundFor(look: Look, src: string): string {
+  const slot = SOUND_SLOTS.find((s) => s.src === src);
+  if (!slot || !look.sounds || look.sounds[slot.id] === undefined) return src;
+  return look.sounds[slot.id] ?? src;
+}
 
 export function buildTimeline(p: QuizProject): QuizTimeline {
   const scenes: Scene[] = [];
@@ -62,7 +73,8 @@ export function buildTimeline(p: QuizProject): QuizTimeline {
       return (p.blocks[x.blockIndex].voice ? clipFor(p, who, clean)?.length : null) ?? readGuess(clean);
     },
     sfx(src, at, volume = 0.8) {
-      sounds.push({ src, start: s3(at), volume });
+      const use = soundFor(blockLook(p, x.blockIndex), src);
+      if (use) sounds.push({ src: use, start: s3(at), volume });
     },
     scene(kind, length, data, opts = {}) {
       const block = p.blocks[x.blockIndex];

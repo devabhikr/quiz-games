@@ -8,6 +8,7 @@
  * scenes, their timing, the sounds) is worked out from the project, so the
  * same project always gives the same video.
  */
+import type { Look } from './look/types';
 
 export type Round = 'easy' | 'medium' | 'hard';
 export const ROUNDS: Round[] = ['easy', 'medium', 'hard'];
@@ -50,7 +51,7 @@ export interface Card {
 /** The game rounds made from the shared game card (each has its own template file and look). */
 export type GameId = 'tf' | 'avb' | 'odd' | 'emoji' | 'animal' | 'letter' | 'country';
 export const GAME_IDS: GameId[] = ['tf', 'avb', 'odd', 'emoji', 'animal', 'letter', 'country'];
-export type TemplateId = 'intro' | 'gk4' | GameId | 'outro';
+export type TemplateId = 'sting' | 'intro' | 'gk4' | GameId | 'outro';
 
 interface BlockBase {
   id: string;
@@ -59,6 +60,21 @@ interface BlockBase {
   voice: boolean;
   /** Background music under this block. */
   music: boolean;
+  /** This block's own style (box, font, colours, animations, positions); on top of the video's style. */
+  look?: Look;
+}
+/** The short channel intro (about 5 seconds) that opens every video. */
+export type StingStyle = 'pop' | 'splash' | 'stars';
+export const STING_STYLES: { id: StingStyle; name: string }[] = [
+  { id: 'pop', name: 'Pop-up logo' },
+  { id: 'splash', name: 'Paint splash' },
+  { id: 'stars', name: 'Shooting stars' },
+];
+export interface StingBlock extends BlockBase {
+  template: 'sting';
+  style: StingStyle;
+  /** The channel's name, shown big. */
+  channel: string;
 }
 export interface IntroBlock extends BlockBase {
   template: 'intro';
@@ -131,7 +147,7 @@ export interface GameBlock extends BlockBase {
   /** Dinko makes a (wrong) guess before the timer. */
   dinkoGuess: boolean;
 }
-export type Block = IntroBlock | Gk4Block | GameBlock | OutroBlock;
+export type Block = StingBlock | IntroBlock | Gk4Block | GameBlock | OutroBlock;
 /** A game round (any game). */
 export type RoundBlock = Gk4Block | GameBlock;
 export const isGame = (b: Block): b is GameBlock => (GAME_IDS as string[]).includes(b.template);
@@ -192,6 +208,8 @@ export interface QuizProject {
     lines: Record<string, VoiceClip>;
   };
   hosts: { on: boolean; zubo: HostArt; dinko: HostArt };
+  /** The style of the whole video (each block can change it further). Empty = each game's own look. */
+  look: Look;
   updated: number;
 }
 
@@ -233,6 +251,27 @@ export const OUTRO_LINES: [Speaker, string][] = [
   ['zubo', "That's okay, Dinko. We learn something every time we play!"],
   ['dinko', 'See you next time! Bye-bye!'],
 ];
+
+const STING_KEY = 'quiz-games-channel-intro';
+/** The channel intro a new video starts with (the last one picked is remembered). */
+export function newSting(): StingBlock {
+  let saved: Partial<StingBlock> = {};
+  try {
+    saved = JSON.parse(globalThis.localStorage?.getItem(STING_KEY) ?? '{}') ?? {};
+  } catch {
+    saved = {};
+  }
+  const style = STING_STYLES.some((x) => x.id === saved.style) ? (saved.style as StingStyle) : 'pop';
+  return { id: uid(), template: 'sting', voice: false, music: false, style, channel: typeof saved.channel === 'string' ? saved.channel : 'Zubo & Dinko' };
+}
+/** Remembers the channel intro for the next new video. */
+export function rememberSting(b: Pick<StingBlock, 'style' | 'channel'>) {
+  try {
+    globalThis.localStorage?.setItem(STING_KEY, JSON.stringify({ style: b.style, channel: b.channel }));
+  } catch {
+    /* private mode */
+  }
+}
 
 export function newIntro(): IntroBlock {
   return { id: uid(), template: 'intro', voice: true, music: true, game: '', subscribe: true, lines: INTRO_LINES.map(([w, t]) => line(w, t)) };
@@ -281,6 +320,7 @@ export function newProject(id: string): QuizProject {
     music: './sounds/music/sunny-marimba.mp3',
     voice: { lang: 'en', ...HOST_VOICES.en, lines: {} },
     hosts: { on: true, zubo: { parts: {}, shoulder: DEFAULT_SHOULDER.zubo }, dinko: { parts: {}, shoulder: DEFAULT_SHOULDER.dinko } },
+    look: {},
     updated: Date.now(),
   };
 }
@@ -341,6 +381,7 @@ export function fixProject(p: Partial<QuizProject> & OldProject & { id: string }
       zubo: { parts: p.hosts?.zubo?.parts ?? {}, shoulder: p.hosts?.zubo?.shoulder ?? DEFAULT_SHOULDER.zubo },
       dinko: { parts: p.hosts?.dinko?.parts ?? {}, shoulder: p.hosts?.dinko?.shoulder ?? DEFAULT_SHOULDER.dinko },
     },
+    look: p.look && typeof p.look === 'object' ? p.look : {},
     updated: p.updated ?? Date.now(),
   };
 }
@@ -354,6 +395,7 @@ function fixBlock(b: Block): Block {
     const d = newGame(b.template, b.difficulty);
     return { ...d, ...b, cards: (Array.isArray(b.cards) ? b.cards : []).map((c) => ({ ...newGameCard(), ...c, truth: typeof c.truth === 'boolean' ? c.truth : true, items: (Array.isArray(c.items) ? c.items : []).map((i) => ({ text: i?.text ?? '', picture: i?.picture ?? null })) })) };
   }
+  if (b.template === 'sting') return { ...newSting(), ...b };
   if (b.template === 'intro') return { ...newIntro(), ...b, lines: b.lines ?? [] };
   return { ...newOutro(), ...b, lines: b.lines ?? [] };
 }

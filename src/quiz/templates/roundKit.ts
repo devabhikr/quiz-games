@@ -9,11 +9,21 @@
 import { newGameCard, rowCells, truthWord, type GameBlock, type GameCard, type QuizLang, type Round } from '../model';
 import { bubble, drawHosts } from '../draw/hosts';
 import {
-  bump, chunkyBox, clamp01, coverImage, easeOutBack, easeOutCubic, fitText, font, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx,
+  bump, chunkyBox, clamp01, coverImage, isDark, easeOutBack, easeOutCubic, fitText, font, H, INK, mix, prog, rand, rr, textBlock, W, withScale, type Ctx,
 } from '../draw/kit';
 import type { Img } from '../mascot';
 import { star } from '../mascot';
 import { questionTimes, type QuestionTimes } from './gk4';
+import { activeLook, element, fillOf, inkOf, ownEntrance, activeSceneTime } from '../look/active';
+import { cardStyle, drawTitleCard } from '../look/cards';
+import { timerState, timerStyle } from '../look/timers';
+
+/**
+ * For a part drawn with a progress k (0..1): how long ago it "came in", so its
+ * style's entrance runs over the same time. Once it is fully in, the clock
+ * keeps running with the scene, so text animations (typewriter, wave) go on.
+ */
+const sinceOf = (k: number) => (k <= 0 ? -1 : k < 1 ? k * 0.55 : Math.max(0.55, activeSceneTime()));
 import type { Builder, Frame, GameSpec, Scene, Template } from './types';
 
 // ------------------------------------------------------------- building a round
@@ -230,38 +240,46 @@ export const blankWith = (n: number, over: Partial<GameCard> = {}) => () => newG
 /** A big white title with a dark outline across the top (the question). */
 export function topTitle(c: Ctx, text: string, y: number, k: number, opts: { maxW?: number; size?: number; lines?: number; fill?: string } = {}) {
   if (k <= 0 || !text.trim()) return;
-  const ft = fitText(c, text.toUpperCase(), opts.maxW ?? 1480, opts.lines ?? 2, opts.size ?? 70, 34, 900);
-  c.save();
-  c.globalAlpha = clamp01(k * 2);
-  c.translate(0, (1 - easeOutBack(k)) * -60);
-  const lh = ft.size * 1.08;
-  const top = y - ((ft.lines.length - 1) * lh) / 2;
-  c.lineJoin = 'round';
-  ft.lines.forEach((l, i) => textBlock(c, [l], ft.size, W / 2, top + i * lh, opts.fill ?? '#ffffff', INK, 900));
-  c.restore();
+  const mw = opts.maxW ?? 1480;
+  const own = ownEntrance('question', k);
+  element(c, 'question', W / 2 - mw / 2, y - (opts.size ?? 70) * 1.2, mw, (opts.size ?? 70) * 2.4, () => {
+    const ft = fitText(c, text.toUpperCase(), mw, opts.lines ?? 2, opts.size ?? 70, 34, 900);
+    c.globalAlpha *= clamp01(own * 2);
+    c.translate(0, (1 - easeOutBack(own)) * -60);
+    const lh = ft.size * 1.08;
+    const top = y - ((ft.lines.length - 1) * lh) / 2;
+    c.lineJoin = 'round';
+    // One text block, so a text animation runs over all the lines.
+    const ink = inkOf('question', opts.fill ?? '#ffffff');
+    // Dark text gets a white outline, so it reads on any background.
+    const edge = isDark(ink) ? '#ffffff' : INK;
+    if (activeLook().el?.question?.text) textBlock(c, ft.lines, ft.size, W / 2, y, ink, edge, 900);
+    else ft.lines.forEach((l, i) => textBlock(c, [l], ft.size, W / 2, top + i * lh, ink, edge, 900));
+  }, sinceOf(k));
 }
 
 /** The question number in a star (top left). */
 export function numberStar(c: Ctx, n: number, k: number, x = 92, y = 82, fill = '#4cc9f0') {
-  withScale(c, x, y, easeOutBack(k), () => {
-    star(c, x, y, 62, fill, '#ffffff', 9);
-    textBlock(c, [String(n)], 44, x, y + 6, '#ffffff', INK, 900);
-  });
+  element(c, 'badge', x - 66, y - 66, 132, 132, () =>
+    withScale(c, x, y, easeOutBack(ownEntrance('badge', k)), () => {
+      star(c, x, y, 62, fillOf('badge', fill), '#ffffff', 9);
+      textBlock(c, [String(n)], 44, x, y + 6, inkOf('badge', '#ffffff'), INK, 900);
+    }), sinceOf(k));
 }
 
 /** A coin with the question number (top left). */
 export function numberCoin(c: Ctx, n: number, k: number, x = 86, y = 80, fill = '#ffd23f') {
-  withScale(c, x, y, easeOutBack(k), () => {
+  element(c, 'badge', x - 54, y - 54, 108, 108, () => withScale(c, x, y, easeOutBack(ownEntrance('badge', k)), () => {
     c.beginPath();
     c.arc(x, y, 50, 0, Math.PI * 2);
     c.fillStyle = INK;
     c.fill();
     c.beginPath();
     c.arc(x, y, 42, 0, Math.PI * 2);
-    c.fillStyle = fill;
+    c.fillStyle = fillOf('badge', fill);
     c.fill();
-    textBlock(c, [String(n)], 46, x, y + 4, INK, undefined, 900);
-  });
+    textBlock(c, [String(n)], 46, x, y + 4, inkOf('badge', INK), undefined, 900);
+  }), sinceOf(k));
 }
 
 /**
@@ -273,11 +291,21 @@ export function capsuleTimer(f: Frame, tm: QuestionTimes, o: { x: number; y: num
   const h = o.h ?? 44;
   const think = tm.timerEnd - tm.think;
   const left = clamp01(1 - (lt - tm.think) / think);
-  const k = easeOutBack(prog(lt, tm.card + 0.1, 0.4)) * (1 - prog(lt, tm.reveal + 0.2, 0.35));
+  const inK = prog(lt, tm.card + 0.1, 0.4);
+  const k = easeOutBack(ownEntrance('timer', inK)) * (1 - prog(lt, tm.reveal + 0.2, 0.35));
   if (k <= 0) return;
   const secs = Math.ceil(left * think - 1e-6);
   const hurry = lt >= tm.think && lt < tm.reveal && secs <= 3;
-  withScale(c, o.x + o.w / 2, o.y + h / 2, k, () => {
+  const lib = timerStyle(activeLook().timer);
+  const nx = o.number !== false ? 100 : 0;
+  element(c, 'timer', o.x - nx, o.y - 10, o.w + nx + 10, h + 20, () => withScale(c, o.x + o.w / 2, o.y + h / 2, k, () => {
+    if (lib) {
+      c.save();
+      if (hurry) c.translate(Math.sin(lt * 50) * 4, 0);
+      lib.draw(c, o.x, o.y, o.w, h, timerState(tm, lt, fillOf('timer', o.fill ?? '#2ecc71')));
+      c.restore();
+      return;
+    }
     c.save();
     if (hurry) c.translate(Math.sin(lt * 50) * 4, 0);
     rr(c, o.x - 8, o.y - 8, o.w + 16, h + 16, (h + 16) / 2);
@@ -286,7 +314,7 @@ export function capsuleTimer(f: Frame, tm: QuestionTimes, o: { x: number; y: num
     rr(c, o.x, o.y, o.w, h, h / 2);
     c.fillStyle = o.track ?? 'rgba(29,43,83,0.85)';
     c.fill();
-    const base = o.fill ?? '#2ecc71';
+    const base = fillOf('timer', o.fill ?? '#2ecc71');
     const col = left > 0.5 ? base : left > 0.25 ? mix(base, '#f1c40f', 0.85) : '#ff4e6a';
     const fw = Math.max(h, o.w * left);
     if (left > 0) {
@@ -329,7 +357,7 @@ export function capsuleTimer(f: Frame, tm: QuestionTimes, o: { x: number; y: num
       });
     }
     c.restore();
-  });
+  }), sinceOf(inK));
 }
 
 /** A picture in a thick white frame, popping in (k 0..1) with a little turn. */
@@ -337,15 +365,17 @@ export function photoCard(c: Ctx, img: Img | undefined, x: number, y: number, w:
   if (k <= 0) return;
   const cx = x + w / 2;
   const cy = y + h / 2;
-  const s = easeOutBack(k);
-  c.save();
+  const own = ownEntrance('picture', k);
+  const s = easeOutBack(own);
+  const fr0 = opts.frame ?? 14;
+  element(c, 'picture', x - fr0, y - fr0, w + fr0 * 2, h + fr0 * 2, () => {
   c.translate(cx, cy);
-  c.rotate((opts.rot ?? 0) + (1 - easeOutCubic(k)) * -0.15);
+  c.rotate((opts.rot ?? 0) + (1 - easeOutCubic(own)) * -0.15);
   c.scale(s, s);
   c.translate(-cx, -cy);
   const fr = opts.frame ?? 14;
   const r = opts.radius ?? 28;
-  chunkyBox(c, x - fr, y - fr, w + fr * 2, h + fr * 2, r + fr / 2, opts.border ?? '#ffffff', 'rgba(0,0,0,0.25)', 10);
+  chunkyBox(c, x - fr, y - fr, w + fr * 2, h + fr * 2, r + fr / 2, fillOf('picture', opts.border ?? '#ffffff'), 'rgba(0,0,0,0.25)', 10);
   c.save();
   rr(c, x, y, w, h, r);
   c.fillStyle = opts.fill ?? '#ffffff';
@@ -353,7 +383,7 @@ export function photoCard(c: Ctx, img: Img | undefined, x: number, y: number, w:
   c.clip();
   if (img) coverImage(c, img, x, y, w, h);
   c.restore();
-  c.restore();
+  }, sinceOf(k));
 }
 
 /** A rounded label (a name under a picture). */
@@ -365,10 +395,11 @@ export function labelPill(c: Ctx, text: string, cx: number, cy: number, k: numbe
   const tw = Math.min((opts.maxW ?? 460) - 50, ft.lines[0] ? c.measureText(ft.lines[0]).width * 1.05 : 0);
   const w = tw + 70;
   const h = ft.size * 1.55;
-  withScale(c, cx, cy, easeOutBack(k), () => {
-    chunkyBox(c, cx - w / 2, cy - h / 2, w, h, h / 2, opts.fill ?? '#ffffff', opts.edge ?? 'rgba(0,0,0,0.25)', 6);
-    textBlock(c, ft.lines, ft.size, cx, cy + 2, opts.ink ?? INK, undefined, 900);
-  });
+  element(c, 'option', cx - w / 2, cy - h / 2, w, h, () =>
+    withScale(c, cx, cy, easeOutBack(ownEntrance('option', k)), () => {
+      chunkyBox(c, cx - w / 2, cy - h / 2, w, h, h / 2, fillOf('option', opts.fill ?? '#ffffff'), opts.edge ?? 'rgba(0,0,0,0.25)', 6);
+      textBlock(c, ft.lines, ft.size, cx, cy + 2, inkOf('option', opts.ink ?? INK), undefined, 900);
+    }), sinceOf(k));
 }
 
 /** Confetti bursting from (x, y), `t` seconds after the reveal. */
@@ -482,20 +513,29 @@ export function floatingDots(c: Ctx, t: number, seed: number, alpha = 0.12, n = 
 /** The level card that starts a round: the game's name, the round in big letters and stars. */
 export function levelCard(f: Frame, d: GameRoundData, colours: [string, string], opts: { pattern?: (c: Ctx, t: number) => void; titleFill?: string } = {}) {
   const { c, lt, p } = f;
+  const lang = p.voice.lang;
+  const shared = cardStyle(activeLook().card);
+  if (shared) {
+    drawTitleCard(c, shared.id, { lt, colours, level: lang === 'hi' ? `लेवल ${d.level}` : `LEVEL ${d.level}`, title: roundName(lang, d.round), filled: d.round === 'easy' ? 1 : d.round === 'medium' ? 2 : 3, game: d.title });
+    drawHosts(f, {
+      zubo: { x: 20, y: 560, size: 440, thumbs: lt > 1 && lt < 1.8, jump: bump(prog(lt, 0.5, 0.6)) * 0.18 },
+      dinko: { x: 1580, y: 720, size: 320, flip: true, jump: bump(prog(lt, 0.7, 0.6)) * 0.2 },
+    });
+    return;
+  }
   sunburst(c, W / 2, H / 2, colours[0], colours[1], lt, 20, 0.3);
   opts.pattern?.(c, lt);
-  const lang = p.voice.lang;
   const gk = easeOutBack(prog(lt, 0.2, 0.45));
-  withScale(c, W / 2, 190, gk, () => {
+  element(c, 'question', W / 2 - 700, 120, 1400, 140, () => withScale(c, W / 2, 190, gk, () => {
     const ft = fitText(c, d.title.toUpperCase(), 1300, 1, 96, 40, 900);
-    textBlock(c, ft.lines, ft.size, W / 2, 190, opts.titleFill ?? '#ffffff', INK, 900);
-  });
+    textBlock(c, ft.lines, ft.size, W / 2, 190, inkOf('question', opts.titleFill ?? '#ffffff'), INK, 900);
+  }));
   const zk = prog(lt, 0.5, 0.5);
   if (zk > 0) {
     const z = 1 + (1 - easeOutBack(zk)) * 1.6;
     c.save();
     c.globalAlpha = clamp01(zk * 2.5);
-    withScale(c, W / 2, 470, z, () => textBlock(c, [roundName(lang, d.round).toUpperCase()], 230, W / 2, 470, '#ffd23f', INK, 900));
+    element(c, 'title', W / 2 - 700, 360, 1400, 220, () => withScale(c, W / 2, 470, z, () => textBlock(c, [roundName(lang, d.round).toUpperCase()], 230, W / 2, 470, inkOf('title', '#ffd23f'), INK, 900)));
     c.restore();
   }
   const lk = easeOutBack(prog(lt, 0.8, 0.4));

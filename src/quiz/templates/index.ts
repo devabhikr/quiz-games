@@ -11,10 +11,11 @@ import { intro } from './intro';
 import { letter } from './letter';
 import { odd } from './odd';
 import { outro } from './outro';
+import { sting } from './sting';
 import { tf } from './tf';
 import type { Template } from './types';
 
-export const TEMPLATES: Template[] = [intro, gk4, tf, animal, emoji, avb, odd, letter, country, outro] as unknown as Template[];
+export const TEMPLATES: Template[] = [sting, intro, gk4, tf, animal, emoji, avb, odd, letter, country, outro] as unknown as Template[];
 
 export function templateOf(id: TemplateId): Template {
   const t = TEMPLATES.find((x) => x.id === id);

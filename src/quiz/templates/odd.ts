@@ -9,7 +9,7 @@
  * row and number it was.
  */
 import { newGameCard, type GameCard, type QuizLang, type Round } from '../model';
-import { chunkyBox, clamp01, coverImage, easeOutBack, easeOutCubic, fitText, H, INK, prog, rr, textBlock, W, withScale, type Ctx } from '../draw/kit';
+import { chunkyBox, clamp01, coverImage, easeOutBack, easeOutCubic, fitText, H, INK, prog, rr, textBlock, W, withScale, type Ctx, themedBackground } from '../draw/kit';
 import type { Img } from '../mascot';
 import { blankWith, capsuleTimer, confetti, explanationBox, floatingDots, gameHosts, gameTemplate, labelPill, levelCard, numberStar, topTitle, type GameQuestion } from './roundKit';
 import type { Frame, GameSpec } from './types';
@@ -140,7 +140,7 @@ function drawQuestion(f: Frame, d: GameQuestion) {
   const lang = p.voice.lang;
   const reveal = lt - tm.reveal;
   const ex = tm.explain !== null && d.explanation ? easeOutCubic(prog(lt, tm.explain - 0.2, 0.45)) : 0;
-  detective(c, f.t, d.round);
+  themedBackground(c, f.p, f.a, f.t, () => detective(c, f.t, d.round));
   numberStar(c, d.n, prog(lt, tm.card, 0.4), 92, 82, '#ff6b8b');
   topTitle(c, d.card.prompt.trim() || WORDS[lang].ask, 112, prog(lt, tm.card, 0.45), { maxW: 1480, size: 70 });
 

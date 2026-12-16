@@ -4,7 +4,7 @@
  * cards, or the hosts' lines).
  */
 import { memo } from 'react';
-import { isGame, isRound, newCard, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
+import { isGame, isRound, newCard, rememberSting, STING_STYLES, type StingBlock, ROUNDS, SPEAKERS, speakerName, uid, wordsFor, type Block, type GameBlock, type IntroBlock, type Line, type OutroBlock, type QuizProject, type Round, type RoundBlock } from '../model';
 import { templateOf } from '../templates';
 import { GameCards } from './GameCards';
 import { QuestionCards } from './QuestionCards';
@@ -66,18 +66,45 @@ export const BlockPanel = memo(function BlockPanel({ p, block, index, before, se
       </section>
 
       <section className="bp-content">
-        <h3>{isRound(block) ? 'Questions' : 'What the hosts say'}</h3>
+        <h3>{isRound(block) ? 'Questions' : block.template === 'sting' ? 'Channel intro' : 'What the hosts say'}</h3>
         {block.template === 'gk4' ? (
           <QuestionCards block={block} before={before} change={change} onFocusCard={onFocusCard} />
         ) : isGame(block) && tpl.game ? (
           <GameCards block={block} spec={tpl.game} before={before} change={(f) => change<GameBlock>(f)} onFocusCard={onFocusCard} />
-        ) : isRound(block) ? null : (
+        ) : isRound(block) ? null : block.template === 'sting' ? (
+          <StingSettings block={block} change={(f) => change<StingBlock>(f)} />
+        ) : (
           <Lines lines={block.lines} change={(f) => change<IntroBlock | OutroBlock>((b) => ({ ...b, lines: f(b.lines) }))} />
         )}
       </section>
     </div>
   );
 });
+
+function StingSettings({ block, change }: { block: StingBlock; change: (f: (b: StingBlock) => StingBlock) => void }) {
+  const set = (f: (b: StingBlock) => StingBlock) =>
+    change((b) => {
+      const n = f(b);
+      rememberSting(n);
+      return n;
+    });
+  return (
+    <div className="sp-sting">
+      <label className="qz-field">
+        <span>Channel name</span>
+        <input value={block.channel} onChange={(e) => set((b) => ({ ...b, channel: e.target.value }))} placeholder="Your channel" />
+      </label>
+      <div className="sp-chips" role="radiogroup" aria-label="Intro style">
+        {STING_STYLES.map((s) => (
+          <button key={s.id} type="button" role="radio" aria-checked={block.style === s.id} className={`sp-chip${block.style === s.id ? ' on' : ''}`} onClick={() => set((b) => ({ ...b, style: s.id }))}>
+            {s.name}
+          </button>
+        ))}
+      </div>
+      <p className="qz-muted">Every new video starts with this. Delete the block to leave it out.</p>
+    </div>
+  );
+}
 
 function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
   return (
