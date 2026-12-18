@@ -1867,3 +1867,7 @@ select {
   background: var(--panel-2);
   border: 1px solid var(--border-2);
 }
+a.btn {
+  color: var(--text);
+  text-decoration: none;
+}

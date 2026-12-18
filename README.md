@@ -80,6 +80,19 @@ They come from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT). The copied 
 - **Guess the animal**: each clue can be a line, a picture, or both.
 - The other games already take a picture on each question, option or answer.
 
+## Cup Shuffle (Instagram Reels)
+
+A second page, `cup-shuffle.html` (the **Cup Shuffle** button at the top of the quiz studio), makes "find the ball" Reels: cups hide a ball, shuffle, and the viewer guesses where it is. It is its own page and folder, so the quiz games are not touched; it shares only the video export and the built-in sounds.
+
+1. Pick a preset: **Easy** (3 cups), **Medium** (9 cups, rows and columns), **Hard** (25 cups, speed-up, a blackout, a fake lift), **Two targets** (gold and cyan), **Lights out** (3 blackouts).
+2. Change the words, the colours, the cups and the hidden thing. A cup, the hidden thing and the background can be a PNG, JPG, WebP, SVG or animated GIF: it is fitted into its place by itself. Pictures are kept in the browser with the recipe.
+3. Pick the moves. "My list" plays your moves in order; "Random mix" picks from the moves you tap (or all of them). **New shuffle** keeps every setting and makes a different shuffle. Twists: blackouts, fake lifts, speed-up at the end, 3-2-1, numbers on the cups.
+4. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, MP4 where the browser can, with the sound.
+
+Each video is one **recipe** (a small JSON you can copy and paste). The moves: swap, multi swap, row slide, column slide, diagonal cross, mirror, circle, spiral, wave, chaos, blackout and fake lift.
+
+The code is in `src/cupShuffle/`: `recipe.ts` (the settings, presets and the list of moves), `plan.ts` (works out every move and where each cup is at any time), `draw.ts` (draws a frame), `pictures.ts` (your pictures), `sound.ts` (effects and music), `main.ts` (the page). To add a move, add its name to `MOVES` in `recipe.ts` and write it in `plan.ts` next to the others.
+
 ## Where the code is
 
 - `src/quiz/templates/` one file per block template: `intro.ts`, `gk4.ts` (4-option GK round), `outro.ts`. Each says how its block is timed (`build`) and drawn (`draw`). `index.ts` lists them.
