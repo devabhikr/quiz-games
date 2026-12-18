@@ -6,6 +6,10 @@ Live (once GitHub Pages is on): https://devabhikr.github.io/quiz-games/
 
 The voices, the video export and the sounds were copied from [ProDraw Studio](https://github.com/devabhikr/pro-draw) and trimmed so nothing of the drawing editor comes along. A fix made in ProDraw later has to be copied here by hand.
 
+## Games you can play
+
+- **Build the Picture** (ABC picture puzzle, `public/games/picture-puzzle/`): kids drag 4 pieces into a 2x2 board to build "A is for Apple", with our monkey cheering and a balloon reward. Live at https://devabhikr.github.io/quiz-games/games/picture-puzzle/ once deployed. First version: A, B and C.
+
 ## Run it
 
 ```

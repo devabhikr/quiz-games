@@ -1,0 +1,163 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #5BBFE8;
+  font-family: 'Fredoka', 'Baloo 2', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  touch-action: none; overscroll-behavior: none;
+}
+#defs { position: absolute; left: -10px; top: -10px; }
+button { font-family: inherit; cursor: pointer; border: 0; }
+
+/* The game is drawn on a fixed 1280x720 (or 720x1280 when the phone is upright) stage, scaled to fit. */
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px;
+  transform-origin: 50% 50%; overflow: hidden; border-radius: 0;
+}
+.hidden { display: none !important; }
+.bg, .bg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.screen { position: absolute; inset: 0; }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+
+/* ---------------- menu ---------------- */
+.title {
+  position: absolute; left: 0; right: 0; top: 18px; margin: 0; text-align: center;
+  font-size: 68px; font-weight: 700; color: #FFD93B; letter-spacing: 1px;
+  -webkit-text-stroke: 10px #4A2A12; paint-order: stroke fill;
+  text-shadow: 0 6px 0 rgba(74,42,18,.35);
+}
+.subtitle {
+  position: absolute; left: 0; right: 0; top: 104px; margin: 0; text-align: center;
+  font-size: 30px; font-weight: 600; color: #fff; -webkit-text-stroke: 6px #2E7D32; paint-order: stroke fill;
+}
+#cards {
+  position: absolute; left: 420px; top: 160px; width: 820px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+}
+.card {
+  position: relative; background: #FFF8E6; border: 6px solid #4A2A12; border-radius: 30px; padding: 12px 12px 6px;
+  box-shadow: 0 10px 0 #4A2A12; text-align: center; transition: transform .12s;
+}
+.card:active { transform: translateY(6px); box-shadow: 0 4px 0 #4A2A12; }
+.card svg { width: 100%; aspect-ratio: 1; display: block; border-radius: 18px; }
+.card .name { font-size: 34px; font-weight: 700; color: #4A2A12; line-height: 1.3; }
+.card .done { position: absolute; right: -14px; top: -16px; font-size: 44px; filter: drop-shadow(0 3px 0 #4A2A12); }
+.card.soon { background: #E7F2F7; border-color: #8BA9B5; box-shadow: 0 10px 0 #8BA9B5; cursor: default; }
+.card.soon:active { transform: none; }
+.card.soon .letter {
+  aspect-ratio: 1; display: grid; place-items: center; font-size: 120px; font-weight: 700; color: #C7DCE5;
+  -webkit-text-stroke: 6px #8BA9B5; paint-order: stroke fill;
+}
+.card.soon .letter { aspect-ratio: auto; height: 120px; font-size: 100px; }
+.card.soon .name { color: #8BA9B5; font-size: 26px; }
+.card { animation: cardIn .45s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes cardIn { from { transform: scale(.3); opacity: 0; } }
+
+#stage.portrait .title { top: 40px; font-size: 64px; }
+#stage.portrait .subtitle { top: 130px; }
+#stage.portrait #cards { left: 40px; top: 210px; width: 640px; gap: 20px; }
+
+/* ---------------- puzzle ---------------- */
+#board {
+  position: absolute; background: rgba(255,255,255,.35); border: 6px solid #fff; border-radius: 34px;
+  box-shadow: 0 8px 0 rgba(0,0,0,.12), inset 0 0 0 2px rgba(255,255,255,.4);
+}
+.slot {
+  position: absolute; border: 4px dashed rgba(255,255,255,.9); border-radius: 8px; background: rgba(255,255,255,.18);
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.slot.hint { background: rgba(255,236,120,.55); border-color: #FFB300; transform: scale(1.02); }
+#board.done .slot { opacity: 0; transition: opacity .4s; }
+
+#tray {
+  position: absolute; background: #FFF1CF; border: 6px solid #C98B3B; border-radius: 28px;
+  box-shadow: 0 8px 0 #A8702C, inset 0 0 0 6px #FFE3A3;
+}
+#tray.empty { opacity: 0; transition: opacity .4s; }
+
+.piece {
+  position: absolute; z-index: 10; border-radius: 16px; overflow: hidden; background: #fff;
+  border: 5px solid #fff; box-shadow: 0 6px 0 rgba(74,42,18,.35);
+  transition: left .38s cubic-bezier(.3,1.35,.5,1), top .38s cubic-bezier(.3,1.35,.5,1), width .22s, height .22s, border-radius .2s;
+  touch-action: none; cursor: grab;
+}
+.piece svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.piece.enter { animation: popIn .45s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes popIn { from { transform: scale(0); } }
+.piece.drag { transition: none; z-index: 50; cursor: grabbing; box-shadow: 0 16px 18px rgba(0,0,0,.28); transform: scale(1.04); }
+.piece.placed { border-width: 0; border-radius: 0; box-shadow: none; z-index: 5; cursor: default; }
+.piece.placed.q0 { border-radius: 26px 0 0 0; }
+.piece.placed.q1 { border-radius: 0 26px 0 0; }
+.piece.placed.q2 { border-radius: 0 0 0 26px; }
+.piece.placed.q3 { border-radius: 0 0 26px 0; }
+.piece.placed::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px rgba(255,255,255,.8); transition: opacity .5s; }
+#board.done ~ .piece.placed::after { opacity: 0; }
+.piece.snap { animation: snap .35s ease-out; }
+@keyframes snap { 40% { transform: scale(1.08); } }
+.piece.nope { animation: nope .4s; }
+@keyframes nope { 20%,60% { transform: translateX(-10px) rotate(-3deg); } 40%,80% { transform: translateX(10px) rotate(3deg); } }
+.piece.win { animation: win .9s ease-in-out 2; }
+@keyframes win { 50% { filter: brightness(1.12); } }
+
+#label {
+  position: absolute; z-index: 30; text-align: center; font-size: 60px; font-weight: 700; color: #fff;
+  -webkit-text-stroke: 10px #4A2A12; paint-order: stroke fill; animation: popIn .5s cubic-bezier(.3,1.6,.5,1) both;
+  white-space: nowrap;
+}
+#label b { color: var(--c, #FFD93B); }
+
+.bigBtn {
+  position: absolute; z-index: 40; width: 120px; height: 120px; border-radius: 50%;
+  background: #4CC75A; color: #fff; font-size: 58px; line-height: 1; padding-left: 10px;
+  border: 7px solid #fff; box-shadow: 0 8px 0 #2E8B3A, 0 12px 20px rgba(0,0,0,.25);
+  animation: popIn .45s cubic-bezier(.3,1.6,.5,1) both, pulse 1.2s ease-in-out .5s infinite;
+}
+@keyframes pulse { 50% { transform: scale(1.08); } }
+.bigBtn:active { transform: translateY(5px); }
+
+/* ---------------- reward ---------------- */
+#balloons { position: absolute; inset: 0; z-index: 20; }
+.balloon { position: absolute; width: 120px; height: 180px; touch-action: none; cursor: pointer; }
+.balloon svg { width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#starCount {
+  position: absolute; right: 30px; top: 24px; z-index: 30; background: #fff; border: 6px solid #4A2A12; border-radius: 40px;
+  padding: 4px 26px; font-size: 44px; font-weight: 700; color: #4A2A12; box-shadow: 0 6px 0 #4A2A12;
+}
+#starCount.bump { animation: snap .35s; }
+#rewardBtns { position: absolute; z-index: 40; right: 40px; bottom: 36px; display: flex; gap: 18px; }
+#stage.portrait #rewardBtns { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 150px; }
+.pill {
+  font-size: 38px; font-weight: 700; padding: 14px 34px; border-radius: 50px; background: #fff; color: #4A2A12;
+  border: 6px solid #4A2A12; box-shadow: 0 7px 0 #4A2A12; animation: popIn .45s cubic-bezier(.3,1.6,.5,1) both;
+  white-space: nowrap;
+}
+.pill.green { background: #4CC75A; color: #fff; }
+.pill:active { transform: translateY(5px); box-shadow: 0 2px 0 #4A2A12; }
+
+/* ---------------- monkey + speech ---------------- */
+#monkey { position: absolute; z-index: 25; pointer-events: none; transition: left .5s, top .5s, width .5s, height .5s; }
+#monkey .bob { position: absolute; inset: 0; transform-origin: 50% 95%; animation: bob 2.4s ease-in-out infinite; }
+#monkey img { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+#monkey img.on { visibility: visible; }
+@keyframes bob { 50% { transform: translateY(-6px) scaleY(1.015); } }
+#monkey.hop .bob { animation: hop .45s ease-out; }
+@keyframes hop { 40% { transform: translateY(-40px) scaleY(1.04); } 80% { transform: translateY(0) scaleY(.96); } }
+#monkey.shake .bob { animation: shake .5s; }
+@keyframes shake { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+
+#bubble {
+  position: absolute; z-index: 35; max-width: 340px; background: #fff; border: 5px solid #4A2A12; border-radius: 28px;
+  padding: 12px 22px; font-size: 32px; font-weight: 600; color: #4A2A12; box-shadow: 0 6px 0 rgba(74,42,18,.3);
+  animation: popIn .3s cubic-bezier(.3,1.6,.5,1) both; transform-origin: 15% 100%;
+}
+#bubble::after {
+  content: ''; position: absolute; left: 40px; bottom: -22px; border: 14px solid transparent; border-top: 18px solid #4A2A12;
+}
+
+/* ---------------- corner buttons ---------------- */
+#corner { position: absolute; left: 18px; top: 18px; z-index: 70; display: flex; flex-direction: column; gap: 12px; }
+.round {
+  width: 70px; height: 70px; border-radius: 50%; background: #2F86E0; color: #fff; font-size: 34px; font-weight: 700;
+  border: 5px solid #fff; box-shadow: 0 5px 0 #1D5FA8; display: grid; place-items: center; padding: 0;
+}
+.round:active { transform: translateY(4px); box-shadow: 0 1px 0 #1D5FA8; }
+#soundBtn.off { background: #9AA7B0; box-shadow: 0 5px 0 #6E7B84; }
