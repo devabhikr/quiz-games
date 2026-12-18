@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#7FD3F7">
+<title>Build the Picture: ABC puzzle</title>
+<meta name="claude:search" content="A drag-and-drop ABC picture puzzle game for little kids. Pick a letter, then drag four pieces into a 2x2 board to build a picture card like A is for Apple, while a cartoon monkey in an orange cap cheers. Finishing a letter brings confetti and a balloon-popping reward. Bright sky, hills and palm trees; plays with touch on phones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Shared drawings (puzzle cards) live here; pieces show them through <use>. -->
+<svg id="defs" width="0" height="0" aria-hidden="true"></svg>
+
+<div id="stage">
+  <div id="bgHills" class="bg"></div>
+  <div id="bgTown" class="bg hidden"></div>
+
+  <!-- Letter menu -->
+  <section id="menu" class="screen">
+    <h1 class="title">Build the Picture!</h1>
+    <p class="subtitle">Pick a letter</p>
+    <div id="cards"></div>
+  </section>
+
+  <!-- Puzzle -->
+  <section id="game" class="screen hidden">
+    <div id="board"></div>
+    <div id="tray"></div>
+    <div id="label" class="hidden"></div>
+    <button id="nextBtn" class="bigBtn hidden" aria-label="Next">&#9654;</button>
+  </section>
+
+  <!-- Balloon reward -->
+  <section id="reward" class="screen hidden">
+    <div id="balloons"></div>
+    <div id="starCount">&#11088; <span>0</span></div>
+    <div id="rewardBtns" class="hidden">
+      <button id="againBtn" class="pill green">Next letter &#9654;</button>
+      <button id="lettersBtn" class="pill">Letters</button>
+    </div>
+  </section>
+
+  <div id="monkey"></div>
+  <div id="bubble" class="hidden"></div>
+  <canvas id="fx"></canvas>
+
+  <div id="corner">
+    <button id="homeBtn" class="round" aria-label="Back to letters">&#10005;</button>
+    <button id="soundBtn" class="round" aria-label="Sound on or off">&#128266;</button>
+    <button id="fullBtn" class="round" aria-label="Full screen">&#x26F6;</button>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
