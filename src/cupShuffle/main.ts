@@ -9,6 +9,7 @@ import { H, makePlan, W, type Plan } from './plan';
 import { CUP_SHAPES, ITEM_SHAPES, MOVE_INFO, MOVES, normalizeRecipe, presetRecipe, PRESETS, type CupRecipe, type MoveName } from './recipe';
 import { loadPic, readPicture, savePicture, SLOTS, type Slot } from './pictures';
 import { mixSound, Player } from './sound';
+import { BACKGROUNDS } from '@/quiz/look/backgrounds';
 import './cupShuffle.css';
 
 const MUSIC = [
@@ -29,7 +30,7 @@ const QUALITIES = [
 const SAVED = 'cup-shuffle-recipes';
 const LAST = 'cup-shuffle-last';
 const SHAPE_NAMES: Record<string, string> = { cup: 'Cup', box: 'Gift box', hat: 'Top hat', dome: 'Food dome', chest: 'Treasure chest', picture: 'My picture', ball: 'Ball', coin: 'Coin', star: 'Star', gem: 'Gem', heart: 'Heart' };
-const SLOT_NAMES: Record<Slot, string> = { cup: 'Cup picture', target1: 'Hidden thing 1 picture', target2: 'Hidden thing 2 picture', background: 'Background picture' };
+const SLOT_NAMES: Record<Slot, string> = { cup: 'Cup picture', target1: 'Hidden thing 1 picture', target2: 'Hidden thing 2 picture', background: 'Your picture or GIF' };
 
 // ------------------------------------------------------------------ state
 
@@ -290,6 +291,7 @@ function buildPanel() {
       row('Size', slider(() => r.cup.size, (v) => (r.cup.size = v), 0.6, 1.4, 0.05, (v) => `${Math.round(v * 100)}%`)),
       pictureSlot('cup'),
     ),
+    backgroundFold(isOpen('Background', true)),
     fold(
       'Hidden thing',
       isOpen('Hidden thing'),
@@ -328,13 +330,8 @@ function buildPanel() {
       row('Seconds to guess', slider(() => r.guessSeconds, (v) => (r.guessSeconds = v), 1, 15, 1)),
     ),
     fold(
-      'Colours and background',
-      isOpen('Colours and background'),
-      row('Top', color(() => r.background.top, (v) => (r.background.top = v))),
-      row('Bottom', color(() => r.background.bottom, (v) => (r.background.bottom = v))),
-      row('Glow', color(() => r.background.glow, (v) => (r.background.glow = v))),
-      check('Use my background picture', () => r.background.picture, (v) => (r.background.picture = v)),
-      pictureSlot('background'),
+      'Text colours',
+      isOpen('Text colours'),
       row('Text', color(() => r.colors.text, (v) => (r.colors.text = v))),
       row('Accent', color(() => r.colors.accent, (v) => (r.colors.accent = v))),
       row('Second accent', color(() => r.colors.accent2, (v) => (r.colors.accent2 = v))),
@@ -348,6 +345,43 @@ function buildPanel() {
       row('Volume', slider(() => r.sound.volume, (v) => (r.sound.volume = v), 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)),
     ),
     fold('Recipe as JSON', isOpen('Recipe as JSON'), jsonBox()),
+  );
+}
+
+function backgroundFold(open: boolean) {
+  const b = recipe.background;
+  const usePic = b.picture && !!pics.background;
+  const styles = el(
+    'div',
+    { class: 'cs-chips' },
+    ...[{ id: '', name: 'Plain', colours: [b.top, b.bottom] as [string, string] }, ...BACKGROUNDS].map((st) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          class: `chip${!usePic && b.style === st.id ? ' on' : ''}`,
+          onclick: () =>
+            change(() => {
+              b.style = st.id;
+              b.picture = false;
+              if (st.id) [b.top, b.bottom] = st.colours;
+            }, true),
+        },
+        st.name,
+      ),
+    ),
+  );
+  return fold(
+    'Background',
+    open,
+    el('p', { class: 'cs-note' }, 'Pick a background from the studio library, or add your own picture or GIF.'),
+    styles,
+    row(usePic || !b.style ? 'Top colour' : 'Colour 1', color(() => b.top, (v) => (b.top = v))),
+    row(usePic || !b.style ? 'Bottom colour' : 'Colour 2', color(() => b.bottom, (v) => (b.bottom = v))),
+    !b.style || usePic ? row('Glow behind cups', color(() => b.glow, (v) => (b.glow = v))) : null,
+    pictureSlot('background'),
+    pics.background ? check('Use my picture', () => b.picture, (v) => (b.picture = v), true) : null,
+    usePic ? row('Darken picture', slider(() => b.dim, (v) => (b.dim = v), 0, 0.8, 0.05, (v) => `${Math.round(v * 100)}%`)) : null,
   );
 }
 

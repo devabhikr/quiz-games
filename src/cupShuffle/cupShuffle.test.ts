@@ -16,6 +16,11 @@ describe('cup shuffle recipes', () => {
   it('keeps a preset the same after normalizing', () => {
     for (const p of PRESETS) expect(normalizeRecipe(JSON.parse(JSON.stringify(p.recipe)))).toEqual(p.recipe);
   });
+  it('takes backgrounds from the studio library and nothing else', () => {
+    expect(normalizeRecipe({ background: { style: 'space' } }).background.style).toBe('space');
+    expect(normalizeRecipe({ background: { style: 'not-a-style' } }).background.style).toBe('');
+    expect(normalizeRecipe({ background: { dim: 5 } }).background.dim).toBe(0.8);
+  });
   it('lays out cups in tidy rows', () => {
     expect(autoColumns(3)).toBe(3);
     expect(autoColumns(9)).toBe(3);

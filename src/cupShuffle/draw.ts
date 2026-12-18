@@ -3,6 +3,8 @@
  * design units (the caller scales the canvas for 720p, 1080p or 4K).
  * Cups and hidden things are drawn in code, or are your own pictures.
  */
+import { isTall, setPage } from '@/quiz/draw/kit';
+import { backgroundStyle } from '@/quiz/look/backgrounds';
 import { clamp01, ease, frameAt, H, W, type Plan } from './plan';
 import type { CupShape, ItemShape } from './recipe';
 
@@ -110,24 +112,39 @@ function drawFit(ctx: Ctx, pic: Pic, t: number, cx: number, bottom: number, bw: 
 
 function background(ctx: Ctx, plan: Plan, pics: Pictures, t: number) {
   const b = plan.recipe.background;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, b.top);
-  g.addColorStop(1, b.bottom);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  const style = backgroundStyle(b.style);
   if (b.picture && pics.background) {
+    // Your picture or GIF fills the screen, darkened a little so the cups stand out.
     const p = pics.background;
     const k = Math.max(W / p.w, H / p.h);
+    ctx.fillStyle = b.bottom;
+    ctx.fillRect(0, 0, W, H);
     ctx.drawImage(p.frame(t), (W - p.w * k) / 2, (H - p.h * k) / 2, p.w * k, p.h * k);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillStyle = `rgba(0,0,0,${b.dim})`;
+    ctx.fillRect(0, 0, W, H);
+  } else if (style) {
+    // A background from the quiz studio's library, drawn on the tall (9:16) page.
+    const wasTall = isTall();
+    setPage(true);
+    ctx.save();
+    style.draw(ctx, t, [b.top, b.bottom]);
+    ctx.restore();
+    setPage(wasTall);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, b.top);
+    g.addColorStop(1, b.bottom);
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
-  const c = plan.grid.center;
-  const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 760);
-  glow.addColorStop(0, shade(b.glow, 0, 0.55));
-  glow.addColorStop(1, shade(b.glow, 0, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
+  if (!style || b.picture) {
+    const c = plan.grid.center;
+    const glow = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 760);
+    glow.addColorStop(0, shade(b.glow, 0, 0.55));
+    glow.addColorStop(1, shade(b.glow, 0, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+  }
   const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
   v.addColorStop(0, 'rgba(0,0,0,0)');
   v.addColorStop(1, 'rgba(0,0,0,0.55)');

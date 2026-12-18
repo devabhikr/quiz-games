@@ -10,6 +10,10 @@
  * slot (`cup`, `target1`, `target2`, `background`), and the page fills the
  * slot with the file you picked.
  */
+import { BACKGROUNDS } from '@/quiz/look/backgrounds';
+
+/** Backgrounds shared with the quiz studio's style library ('' = the plain gradient). */
+export const BACKGROUND_IDS: readonly string[] = ['', ...BACKGROUNDS.map((b) => b.id)];
 
 /** Cups drawn in code (or `picture` for your own PNG, GIF, JPG, WebP or SVG). */
 export const CUP_SHAPES = ['cup', 'box', 'hat', 'dome', 'chest', 'picture'] as const;
@@ -63,7 +67,18 @@ export interface CupRecipe {
   cup: { shape: CupShape; color: string; /** 0.6 to 1.4 */ size: number };
   /** One or two hidden things. */
   targets: Target[];
-  background: { top: string; bottom: string; glow: string; /** Use your background picture. */ picture: boolean };
+  background: {
+    /** The two background colours (top and bottom, or a studio style's two colours). */
+    top: string;
+    bottom: string;
+    glow: string;
+    /** Use your background picture or GIF. */
+    picture: boolean;
+    /** '' = plain gradient, or a background from the studio's style library (bubbles, space, ocean…). */
+    style: string;
+    /** How much your picture is darkened so the cups stand out (0 to 0.8). */
+    dim: number;
+  };
   colors: { text: string; accent: string; accent2: string; badge: string };
   /** 0.5 (slow) to 3 (very fast). */
   speed: number;
@@ -106,7 +121,7 @@ const BASE: CupRecipe = {
   columns: 0,
   cup: { shape: 'cup', color: '#2f7fa3', size: 1 },
   targets: [{ shape: 'ball', color: '#ffc531' }],
-  background: { top: '#16202c', bottom: '#07090d', glow: '#1d4a66', picture: false },
+  background: { top: '#16202c', bottom: '#07090d', glow: '#1d4a66', picture: false, style: '', dim: 0.35 },
   colors: { text: '#ffffff', accent: '#ffc531', accent2: '#35e0ff', badge: '#e8343f' },
   speed: 1,
   mix: 'list',
@@ -152,7 +167,7 @@ export const PRESETS: { id: string; label: string; recipe: CupRecipe }[] = [
       cups: 9,
       cup: { shape: 'cup', color: '#6b4bd6', size: 1 },
       targets: [{ shape: 'ball', color: '#7dff6b' }],
-      background: { top: '#1a1533', bottom: '#07060f', glow: '#3a2a7a', picture: false },
+      background: { top: '#1a1533', bottom: '#07060f', glow: '#3a2a7a', picture: false, style: '', dim: 0.35 },
       colors: { text: '#ffffff', accent: '#9d8cff', accent2: '#35e0ff', badge: '#e8343f' },
       moves: ['swap', 'rowSlide', 'columnSlide', 'diagonalCross', 'multiSwap', 'spiral', 'fakeLift', 'columnSlide', 'diagonalCross', 'swap', 'wave', 'rowSlide'],
       speed: 1.1,
@@ -172,7 +187,7 @@ export const PRESETS: { id: string; label: string; recipe: CupRecipe }[] = [
       cups: 25,
       cup: { shape: 'cup', color: '#2a7a99', size: 0.95 },
       targets: [{ shape: 'ball', color: '#ffc531' }],
-      background: { top: '#142231', bottom: '#05080c', glow: '#1b4f6b', picture: false },
+      background: { top: '#142231', bottom: '#05080c', glow: '#1b4f6b', picture: false, style: '', dim: 0.35 },
       mix: 'random',
       moves: [],
       moveCount: 16,
@@ -266,7 +281,7 @@ export function normalizeRecipe(input: unknown): CupRecipe {
     columns: Math.round(num(r.columns, 0, 8, 0)),
     cup: { shape: oneOf(cup.shape, CUP_SHAPES, 'cup'), color: color(cup.color, d.cup.color), size: num(cup.size, 0.6, 1.4, 1) },
     targets: targets.length ? targets : clone(d.targets),
-    background: { top: color(bg.top, d.background.top), bottom: color(bg.bottom, d.background.bottom), glow: color(bg.glow, d.background.glow), picture: bool(bg.picture, false) },
+    background: { top: color(bg.top, d.background.top), bottom: color(bg.bottom, d.background.bottom), glow: color(bg.glow, d.background.glow), picture: bool(bg.picture, false), style: oneOf(bg.style, BACKGROUND_IDS, ''), dim: num(bg.dim, 0, 0.8, 0.35) },
     colors: { text: color(col.text, d.colors.text), accent: color(col.accent, d.colors.accent), accent2: color(col.accent2, d.colors.accent2), badge: color(col.badge, d.colors.badge) },
     speed: num(r.speed, 0.5, 3, 1),
     mix: oneOf(r.mix, ['list', 'random'] as const, 'list'),
