@@ -9,5 +9,14 @@ export default defineConfig({
   // The voice worker loads the voice runtime with import(), which needs a module worker.
   worker: { format: 'es' },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  // Two pages: the quiz studio (index.html) and the Cup Shuffle Reel maker (cup-shuffle.html).
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        cupShuffle: fileURLToPath(new URL('./cup-shuffle.html', import.meta.url)),
+      },
+    },
+  },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 } as never);

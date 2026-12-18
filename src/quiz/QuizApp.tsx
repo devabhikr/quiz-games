@@ -521,6 +521,9 @@ export function QuizApp() {
     <div className={`qz ed${short ? ' short' : ''}`}>
       <header className="qz-top">
         <span className="qz-brand">Quiz Games</span>
+        <a className="btn" href="./cup-shuffle.html" title="Find-the-ball Reels maker">
+          Cup Shuffle
+        </a>
         <div className="seg qz-format" role="radiogroup" aria-label="Long videos or Shorts">
           <button type="button" role="radio" aria-checked={!short} className={short ? '' : 'on'} onClick={() => void switchTo('long')} data-testid="mode-long">
             Long video
