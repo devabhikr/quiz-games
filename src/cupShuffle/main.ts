@@ -111,7 +111,7 @@ function select(options: { value: string; label: string }[], get: () => string, 
   for (const o of options) s.append(el('option', { value: o.value, selected: o.value === get() }, o.label));
   return s;
 }
-function fold(title: string, open: boolean, ...kids: Node[]) {
+function fold(title: string, open: boolean, ...kids: (Node | null)[]) {
   return el('details', { class: 'cs-fold', open }, el('summary', {}, title), ...kids);
 }
 
@@ -320,7 +320,9 @@ function buildPanel() {
       movesEditor(),
       row('Blackouts', slider(() => r.twists.blackouts, (v) => (r.twists.blackouts = v), 0, 6, 1)),
       row('Fake lifts', slider(() => r.twists.fakeLifts, (v) => (r.twists.fakeLifts = v), 0, 6, 1)),
-      check('Speed up at the end', () => r.twists.speedUpEnd, (v) => (r.twists.speedUpEnd = v)),
+      check('Speed up after every move', () => r.twists.rampUp, (v) => (r.twists.rampUp = v), true),
+      r.twists.rampUp ? row('Last move is', slider(() => r.twists.rampTo, (v) => (r.twists.rampTo = v), 1.2, 4, 0.1, (v) => `${v.toFixed(1)}× faster`)) : null,
+      check('Big speed-up at the end ("SPEED UP!")', () => r.twists.speedUpEnd, (v) => (r.twists.speedUpEnd = v)),
       check('3, 2, 1 before the shuffle', () => r.twists.countdown, (v) => (r.twists.countdown = v)),
       check('Numbers on the cups while guessing', () => r.twists.numbers, (v) => (r.twists.numbers = v)),
       row('Seconds to guess', slider(() => r.guessSeconds, (v) => (r.guessSeconds = v), 1, 15, 1)),

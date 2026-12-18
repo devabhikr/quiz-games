@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoColumns, frameAt, H, makeGrid, makePlan, moveFits, W } from './plan';
+import { autoColumns, frameAt, H, makeGrid, makePlan, MAX_RATE, moveFits, W } from './plan';
 import { MOVES, normalizeRecipe, presetRecipe, PRESETS, type MoveName } from './recipe';
 
 const isPerm = (a: number[]) => [...a].sort((x, y) => x - y).every((v, i) => v === i);
@@ -71,5 +71,26 @@ describe('cup shuffle plans', () => {
     expect(a.last).toEqual(b.last);
     const c = makePlan({ ...presetRecipe('hard'), seed: 999 });
     expect(c.steps.map((s) => s.name).join() === a.steps.map((s) => s.name).join() && c.last.join() === a.last.join()).toBe(false);
+  });
+
+  it('gradual speed-up makes every move faster than the one before', () => {
+    const base = presetRecipe('medium');
+    const r = normalizeRecipe({ ...base, twists: { ...base.twists, rampUp: true, rampTo: 2.5 } });
+    const plain = makePlan(base);
+    const ramp = makePlan(r);
+    expect(ramp.steps.map((s) => s.name)).toEqual(plain.steps.map((s) => s.name));
+    const ratio = ramp.steps.map((s, i) => plain.steps[i].dur / s.dur);
+    for (let i = 1; i < ratio.length; i++) expect(ratio[i] > ratio[i - 1]).toBe(true);
+    expect(Math.abs(ratio[0] - 1) < 1e-9).toBe(true);
+    expect(Math.abs(ratio[ratio.length - 1] - 2.5) < 1e-9).toBe(true);
+    expect(ramp.duration < plain.duration).toBe(true);
+  });
+
+  it('stacked speed-ups never go past the speed limit', () => {
+    const base = presetRecipe('hard');
+    const plan = makePlan(normalizeRecipe({ ...base, speed: 3, twists: { ...base.twists, rampUp: true, rampTo: 4, speedUpEnd: true } }));
+    const MIN: Record<string, number> = {};
+    for (const s of makePlan(normalizeRecipe({ ...base, speed: 1, twists: { ...base.twists, speedUpEnd: false } })).steps) MIN[s.name] = s.dur / MAX_RATE;
+    for (const s of plan.steps) expect(s.dur >= MIN[s.name] - 1e-9).toBe(true);
   });
 });

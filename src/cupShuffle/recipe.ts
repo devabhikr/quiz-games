@@ -76,8 +76,12 @@ export interface CupRecipe {
     blackouts: number;
     /** Empty cups lifted to trick the viewer. */
     fakeLifts: number;
-    /** The last third of the moves gets faster and faster. */
+    /** The last third of the moves gets faster and faster, with a "SPEED UP!" word. */
     speedUpEnd: boolean;
+    /** Every move a little faster than the one before. */
+    rampUp: boolean;
+    /** With rampUp: how many times faster the last move is than the first (1.2 to 4). */
+    rampTo: number;
     /** Numbers on the cups while viewers guess (so they can comment a number). */
     numbers: boolean;
     /** "3, 2, 1" before the shuffle. */
@@ -108,7 +112,7 @@ const BASE: CupRecipe = {
   mix: 'list',
   moves: ['swap', 'swap', 'swap'],
   moveCount: 8,
-  twists: { blackouts: 0, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true },
+  twists: { blackouts: 0, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true, rampUp: false, rampTo: 2 },
   guessSeconds: 4,
   texts: { focus: 'STAY FOCUSED', guess: 'WHERE IS IT?', answer: 'HERE IT IS!', outro: 'Did you find it? Follow for the next level', turbo: 'SPEED UP!' },
   sound: { effects: true, music: '', volume: 0.8 },
@@ -152,7 +156,7 @@ export const PRESETS: { id: string; label: string; recipe: CupRecipe }[] = [
       colors: { text: '#ffffff', accent: '#9d8cff', accent2: '#35e0ff', badge: '#e8343f' },
       moves: ['swap', 'rowSlide', 'columnSlide', 'diagonalCross', 'multiSwap', 'spiral', 'fakeLift', 'columnSlide', 'diagonalCross', 'swap', 'wave', 'rowSlide'],
       speed: 1.1,
-      twists: { blackouts: 0, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true },
+      twists: { blackouts: 0, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true, rampUp: false, rampTo: 2 },
       seed: 9,
     },
   },
@@ -173,7 +177,7 @@ export const PRESETS: { id: string; label: string; recipe: CupRecipe }[] = [
       moves: [],
       moveCount: 16,
       speed: 1.25,
-      twists: { blackouts: 1, fakeLifts: 1, speedUpEnd: true, numbers: true, countdown: true },
+      twists: { blackouts: 1, fakeLifts: 1, speedUpEnd: true, numbers: true, countdown: true, rampUp: false, rampTo: 2 },
       guessSeconds: 5,
       seed: 25,
     },
@@ -196,7 +200,7 @@ export const PRESETS: { id: string; label: string; recipe: CupRecipe }[] = [
       mix: 'random',
       moves: ['swap', 'multiSwap', 'rowSlide', 'columnSlide', 'circle', 'wave', 'chaos'],
       moveCount: 10,
-      twists: { blackouts: 0, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true },
+      twists: { blackouts: 0, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true, rampUp: false, rampTo: 2 },
       seed: 12,
     },
   },
@@ -217,7 +221,7 @@ export const PRESETS: { id: string; label: string; recipe: CupRecipe }[] = [
       mix: 'random',
       moves: ['swap', 'multiSwap', 'rowSlide', 'columnSlide', 'mirror', 'chaos'],
       moveCount: 9,
-      twists: { blackouts: 3, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true },
+      twists: { blackouts: 3, fakeLifts: 0, speedUpEnd: false, numbers: true, countdown: true, rampUp: false, rampTo: 2 },
       seed: 31,
     },
   },
@@ -272,6 +276,8 @@ export function normalizeRecipe(input: unknown): CupRecipe {
       blackouts: Math.round(num(tw.blackouts, 0, 6, 0)),
       fakeLifts: Math.round(num(tw.fakeLifts, 0, 6, 0)),
       speedUpEnd: bool(tw.speedUpEnd, false),
+      rampUp: bool(tw.rampUp, false),
+      rampTo: num(tw.rampTo, 1.2, 4, 2),
       numbers: bool(tw.numbers, true),
       countdown: bool(tw.countdown, true),
     },

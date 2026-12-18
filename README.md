@@ -86,7 +86,7 @@ A second page, `cup-shuffle.html` (the **Cup Shuffle** button at the top of the 
 
 1. Pick a preset: **Easy** (3 cups), **Medium** (9 cups, rows and columns), **Hard** (25 cups, speed-up, a blackout, a fake lift), **Two targets** (gold and cyan), **Lights out** (3 blackouts).
 2. Change the words, the colours, the cups and the hidden thing. A cup, the hidden thing and the background can be a PNG, JPG, WebP, SVG or animated GIF: it is fitted into its place by itself. Pictures are kept in the browser with the recipe.
-3. Pick the moves. "My list" plays your moves in order; "Random mix" picks from the moves you tap (or all of them). **New shuffle** keeps every setting and makes a different shuffle. Twists: blackouts, fake lifts, speed-up at the end, 3-2-1, numbers on the cups.
+3. Pick the moves. "My list" plays your moves in order; "Random mix" picks from the moves you tap (or all of them). **New shuffle** keeps every setting and makes a different shuffle. Speed: the Speed slider (0.5× to 3×), **Speed up after every move** (each move a little faster than the last, up to 4× by the last move) and a big speed-up at the end; they can be used together (capped so the cups stay followable). Twists: blackouts, fake lifts, 3-2-1, numbers on the cups.
 4. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, MP4 where the browser can, with the sound.
 
 Each video is one **recipe** (a small JSON you can copy and paste). The moves: swap, multi swap, row slide, column slide, diagonal cross, mirror, circle, spiral, wave, chaos, blackout and fake lift.

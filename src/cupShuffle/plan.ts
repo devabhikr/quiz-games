@@ -571,6 +571,15 @@ const GAP = 0.07;
 const ANSWER = 2.3;
 const OUTRO = 2.0;
 
+/** Fastest a move may play (speed × speed-ups), so even a stacked speed-up stays followable. */
+export const MAX_RATE = 5;
+
+/** Gradual speed-up: move i of n plays this many times faster (1 for the first move, rampTo for the last). */
+export function moveRate(r: CupRecipe, i: number, n: number): number {
+  if (!r.twists.rampUp || n < 2) return 1;
+  return 1 + ((r.twists.rampTo - 1) * i) / (n - 1);
+}
+
 export function makePlan(recipe: CupRecipe): Plan {
   const grid = makeGrid(recipe);
   const n = grid.slots.length;
@@ -596,11 +605,12 @@ export function makePlan(recipe: CupRecipe): Plan {
     const built = BUILD[name]({ grid, at: cur, who, targets, rand });
     const speedUp = i >= fastFrom ? 1 + (1.3 * (i - fastFrom + 1)) / Math.max(1, names.length - fastFrom) : 1;
     if (i === fastFrom && recipe.texts.turbo) banners.push({ at: time, text: recipe.texts.turbo });
-    const dur = MOVE_TIME[name] / recipe.speed / speedUp;
+    const rate = moveRate(recipe, i, names.length) * speedUp;
+    const dur = MOVE_TIME[name] / Math.min(MAX_RATE, recipe.speed * rate);
     steps.push({ name, start: time, dur, from: cur, to: built.to, pose: built.pose, dark: built.dark });
     cues.push({ at: time, sound: name === 'blackout' ? 'sfx:click' : name === 'fakeLift' ? 'sfx:boing' : name === 'circle' ? 'sfx:slide-up' : 'sfx:whoosh', volume: name === 'fakeLift' ? 0.5 : 0.45 });
     cur = built.to;
-    time += dur + GAP / recipe.speed;
+    time += dur + GAP / Math.min(MAX_RATE, recipe.speed * rate);
   });
   const shuffleEnd = time;
   const guess = shuffleEnd + 0.3;
