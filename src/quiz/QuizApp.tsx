@@ -524,6 +524,9 @@ export function QuizApp() {
         <a className="btn" href="./cup-shuffle.html" title="Find-the-ball Reels maker">
           Cup Shuffle
         </a>
+        <a className="btn" href="./spot-the-odd.html" title="Find-the-odd-one Reels maker">
+          Spot the Odd One
+        </a>
         <div className="seg qz-format" role="radiogroup" aria-label="Long videos or Shorts">
           <button type="button" role="radio" aria-checked={!short} className={short ? '' : 'on'} onClick={() => void switchTo('long')} data-testid="mode-long">
             Long video

@@ -93,6 +93,17 @@ Each video is one **recipe** (a small JSON you can copy and paste). The moves: s
 
 The code is in `src/cupShuffle/`: `recipe.ts` (the settings, presets and the list of moves), `plan.ts` (works out every move and where each cup is at any time), `draw.ts` (draws a frame), `pictures.ts` (your pictures), `sound.ts` (effects and music), `main.ts` (the page). To add a move, add its name to `MOVES` in `recipe.ts` and write it in `plan.ts` next to the others.
 
+## Spot the Odd One (Instagram Reels)
+
+A third page, `spot-the-odd.html` (the **Spot the Odd One** button at the top of the quiz studio), makes "find the different one" Reels: a grid full of the same thing with one that is a little different, a countdown, then the odd one is circled. Its own page and folder (`src/spotOdd/`); it reuses Cup Shuffle's page styles, picture loader, sounds and the studio backgrounds, and changes neither the quiz games nor Cup Shuffle.
+
+1. Pick a preset: **Easy** (5 rounds, 4×5 to 5×7), **Medium** (6×8 to 7×10), **Hard** (8×11 to 9×13, tiny differences), **Letters & numbers** (O/Q, 6/9, b/d, E/F, 8/B), **Shapes · colours** (shapes drawn in code, the same on every phone).
+2. Each **round** is one grid: how many in a row and how many rows, what fills it (an emoji, a letter or number, a shape, or your own PNG/JPG/WebP/SVG/GIF), how the odd one is different (another thing, turned, flipped, upside down, another colour, smaller, paler), how easy it is to see, the seconds to find it and a label for the round card. Up, Down, Copy, Delete, and **+ Add a round** (a bit harder than the last).
+3. Words, colours, background (plain, the 13 studio backgrounds, or your own picture or GIF), light boxes behind the things, row letters and column numbers so viewers can comment "C4", "HURRY!" in the last 3 seconds, sound effects and music. **New places** keeps everything and moves the odd ones.
+4. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, with the sound. The answers are listed under the preview.
+
+The code: `recipe.ts` (settings and presets), `plan.ts` (timing and where each odd one is), `draw.ts` (draws a frame), `store.ts` (your pictures, kept in the browser), `main.ts` (the page).
+
 ## Where the code is
 
 - `src/quiz/templates/` one file per block template: `intro.ts`, `gk4.ts` (4-option GK round), `outro.ts`. Each says how its block is timed (`build`) and drawn (`draw`). `index.ts` lists them.
