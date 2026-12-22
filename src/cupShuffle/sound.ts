@@ -5,7 +5,13 @@
  */
 import { loadSource } from '@/services/audio/audioSources';
 import { SAMPLE_RATE } from '@/services/audio/builtinSounds';
-import type { Plan } from './plan';
+/** Anything with sound settings, timed effects and a length (Cup Shuffle and Spot the Odd One both fit). */
+export interface SoundPlan {
+  recipe: { sound: { effects: boolean; music: string; volume: number } };
+  cues: { at: number; sound: string; volume: number }[];
+  duration: number;
+}
+type Plan = SoundPlan;
 
 interface Clip {
   src: string;
