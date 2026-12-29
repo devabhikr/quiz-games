@@ -533,6 +533,9 @@ export function QuizApp() {
           </button>
         </div>
         <input className="qz-title" aria-label="Video title" value={p.title} onChange={(e) => update((q) => ({ ...q, title: e.target.value }))} />
+        <a className="btn" href="./hidden-object.html" title="Find-the-hidden-thing Reels maker">
+          Hidden Object
+        </a>
         <div className="qz-grow" />
         <button type="button" className={`btn${block ? '' : ' on'}`} onClick={() => setSelected(null)} data-testid="video-settings">
           Video settings
