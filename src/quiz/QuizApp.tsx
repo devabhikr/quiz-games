@@ -532,6 +532,9 @@ export function QuizApp() {
             Shorts
           </button>
         </div>
+        <a className="btn" href="./which-path.html" title="Follow-the-tangled-lines Reels maker">
+          Which Path
+        </a>
         <input className="qz-title" aria-label="Video title" value={p.title} onChange={(e) => update((q) => ({ ...q, title: e.target.value }))} />
         <div className="qz-grow" />
         <button type="button" className={`btn${block ? '' : ' on'}`} onClick={() => setSelected(null)} data-testid="video-settings">

@@ -14,6 +14,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        whichPath: fileURLToPath(new URL('./which-path.html', import.meta.url)),
         cupShuffle: fileURLToPath(new URL('./cup-shuffle.html', import.meta.url)),
       },
     },

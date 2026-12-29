@@ -104,6 +104,18 @@ The code is in `src/cupShuffle/`: `recipe.ts` (the settings, presets and the lis
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
 - `public/sounds/music/` background music (made from CC0 instrument recordings).
 
+## Which Path (Instagram Reels)
+
+Another page, `which-path.html` (the **Which Path** button at the top of the quiz studio), makes "which path leads to the prize?" Reels: characters at the top, tangled lines, pipes or ropes, one prize and some traps at the bottom, a countdown while viewers pick, then every path is traced and only one reaches the prize. Its own page and folder (`src/whichPath/`); it reuses Cup Shuffle's page styles, picture loader, sounds and the studio backgrounds, and changes neither the quiz games nor the other Reel makers.
+
+1. Pick a preset: **Easy** (3 to 4 paths, a few crossings), **Medium** (4 to 5 paths, loops), **Hard** (5 to 6 thin paths, many crossings and loops), **Pipes**, **Ropes**, **Six racers · neon** (six paths, wrong ones traced first).
+2. Each **round**: how many characters (2 to 6), how tangled (1 to 10), loops in each path (0 to 3), lines, pipes, ropes or neon, thickness, each path in its own colour (easier), the characters, the prize and the traps (ready sets or type your own), seconds to answer and a label. Up, Down, Copy, Delete, and **+ Add a round** (a bit harder than the last). The paths are made by code; the right one never goes straight down.
+3. **My pictures**: up to 6 characters, a prize and a trap (PNG, JPG, WebP, SVG or GIF), used by rounds with "Use my pictures" on.
+4. How the answer is shown (all paths traced together, wrong ones first one by one, or only the right one), words (`{prize}` in the question becomes the round's prize), colours, background (plain, the 13 studio backgrounds, or your own picture or GIF), a letter under each character so viewers can comment "B", "HURRY!" in the last 3 seconds, sound effects and music. **New paths** keeps every setting and makes new paths and a new winner.
+5. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, with the sound. The answers are listed under the preview.
+
+The code: `recipe.ts` (settings and presets), `plan.ts` (makes the paths, the winner and the timing), `draw.ts` (draws a frame), `store.ts` (your pictures, kept in the browser), `main.ts` (the page).
+
 ## Add a game
 
 Each quiz format (true or false, A vs B, guess the animal, odd one out, emoji guess…) is its own template file.
