@@ -215,13 +215,14 @@ const panel = el('div', { class: 'cs-panel' });
 
 /** Fields for one thing (the grid's thing, or the odd one when it is another thing). */
 function lookFields(l: Look, slot: Slot, what: string): Node[] {
-  return [
+  const parts: (Node | null)[] = [
     row(what, select(ITEM_KINDS.map((k) => ({ value: k, label: KIND_NAMES[k] })), () => l.kind, (v) => (l.kind = v as ItemKind), true)),
     l.kind === 'emoji' ? row('Emoji or text', text(() => l.text, (v) => (l.text = v), { maxlength: 12, placeholder: '🍌  or  O  or  6' })) : null,
     l.kind === 'shape' ? row('Shape', select(SHAPES.map((s) => ({ value: s, label: SHAPE_NAMES[s] })), () => l.shape, (v) => (l.shape = v as ShapeName))) : null,
     l.kind !== 'picture' ? row(l.kind === 'emoji' ? 'Letter colour' : 'Colour', color(() => l.color, (v) => (l.color = v))) : null,
     l.kind === 'picture' ? pictureSlot(slot, 'Picture') : null,
-  ].filter((x): x is HTMLElement => !!x);
+  ];
+  return parts.filter((x): x is Node => x !== null);
 }
 
 const lookName = (l: Look) => (l.kind === 'emoji' ? l.text || '?' : l.kind === 'shape' ? SHAPE_NAMES[l.shape] : 'picture');
