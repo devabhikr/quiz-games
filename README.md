@@ -113,6 +113,18 @@ Each quiz format (true or false, A vs B, guess the animal, odd one out, emoji gu
 3. Add it to `TEMPLATES` in `src/quiz/templates/index.ts`; it then shows in "+ Add block". Give it a settings and content panel in `src/quiz/editor/BlockPanel.tsx`.
 4. Add tests to `src/quiz/quiz.test.ts`.
 
+## Find the Difference (Instagram Reels)
+
+Another page, `find-the-difference.html` (the **Find the Difference** button at the top of the quiz studio), makes "spot the changes" Reels: two pictures, one above the other (or side by side), the second with a few changes, a countdown while viewers look, then a circle on each change one by one with a count ("2/3"), and the changed picture flicks back and forth so every change is easy to see. Its own page and folder (`src/findDiff/`); it reuses Cup Shuffle's page styles, picture loader, sounds and the studio backgrounds, and changes neither the quiz games nor the other Reel makers.
+
+1. Pick a preset: **Easy** (3 clear changes), **Medium** (3 small changes in busier pictures), **Hard** (5 tiny changes), **Five changes**, **Shapes** (for little kids), **My picture** (your own picture), **Side by side · space**.
+2. Each **round**: the picture (an emoji scene in one of 7 worlds, coloured shapes, or your own picture), how many things in it (4 to 24), how many changes (1 to 7), how hard they are to see (1 to 10), which kinds of change (missing, new colour, bigger or smaller, moved, turned or flipped, swapped, one extra), seconds to look and a label. Up, Down, Copy, Delete, and **+ Add a round** (a bit harder than the last). The scenes and changes are made by code; no two circles ever overlap.
+3. **My pictures**: up to 6 whole pictures for "My picture" rounds (the code makes the changed copy: a new colour, a bit covered up, flipped, zoomed or a sticker added, on parts of the picture that have detail), and up to 8 things (PNG, JPG, WebP, SVG or GIF) used in emoji scenes with "Use my pictures" on.
+4. Words (`{n}` becomes the number of changes, `{k}` how many are circled so far), circles on both pictures or only the changed one, the flicking at the end, "HURRY!" in the last 3 seconds, colours, background (plain, the 13 studio backgrounds, or your own picture or GIF), sound effects and music. **New changes** keeps every setting and makes new scenes and changes.
+5. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, with the sound. Every change is listed under the preview.
+
+The code: `recipe.ts` (settings and presets), `plan.ts` (makes the scenes, the changes and the timing), `detail.ts` (measures where your picture has detail), `draw.ts` (draws a frame and makes the changed copy of your picture), `store.ts` (your pictures, kept in the browser), `main.ts` (the page).
+
 ## Put it online (GitHub Pages)
 
 Every push to `main` runs the tests, builds the site and puts it on the `gh-pages` branch (`.github/workflows/deploy.yml`). The first time only, turn Pages on: repo **Settings** → **Pages** → Source **Deploy from a branch** → branch **gh-pages**, folder **/ (root)** → **Save**.

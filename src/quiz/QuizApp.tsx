@@ -534,6 +534,9 @@ export function QuizApp() {
         </div>
         <input className="qz-title" aria-label="Video title" value={p.title} onChange={(e) => update((q) => ({ ...q, title: e.target.value }))} />
         <div className="qz-grow" />
+        <a className="btn" href="./find-the-difference.html" title="Spot-the-changes Reels maker">
+          Find the Difference
+        </a>
         <button type="button" className={`btn${block ? '' : ' on'}`} onClick={() => setSelected(null)} data-testid="video-settings">
           Video settings
         </button>
