@@ -104,6 +104,18 @@ The code is in `src/cupShuffle/`: `recipe.ts` (the settings, presets and the lis
 - `src/services/` copied from ProDraw: `story/` free voices (English, Hindi), `video/` MP4 and WebM export with sound, `audio/` built-in sound effects.
 - `public/sounds/music/` background music (made from CC0 instrument recordings).
 
+## Hidden Object (Instagram Reels)
+
+Another page, `hidden-object.html` (the **Hidden Object** button at the top of the quiz studio), makes "find the hidden thing" Reels: first the thing to find shows big (a small banana, a monkey, a letter, your own picture), then a busy picture full of other things with it hidden somewhere, a countdown with "HURRY!" near the end, then the camera zooms in on it, circles it and names its place ("C4") so viewers can comment. Its own page and folder (`src/hiddenObject/`); it reuses Cup Shuffle's page styles, picture loader, sounds and the studio backgrounds, and changes neither the quiz games nor the other Reel makers.
+
+1. Pick a preset: **Easy** (30 to 48 things, a big target), **Medium** (80 to 110, a bit smaller and turned), **Hard** (170 to 230 with look-alikes, 5×5 grid), **Find all 3** (three hide in each picture), **Camouflage** (same colours and shapes: a frog among greens, a yellow star among yellow shapes), **Letters & numbers** (Q among O, 8 among B, W among M).
+2. Each **round**: the thing to find (an emoji, letter or word; a shape in a colour; or one of your pictures) and its name, how many hide (1 to 5), its size next to the others, what fills the picture (ready lists, your own list, shapes, or your pictures), how many things (10 to 400), how much they are turned, **Camouflage** (mixes in look-alikes, with suggestions for common targets), seconds it is shown first, seconds to find it and a label. Up, Down, Copy, Delete, and **+ Add a round** (a bit harder than the last).
+3. **My pictures** (up to 16 PNG, JPG, WebP, SVG or GIF): hide one of them, fill the picture with the rest. **Board**: its colour, or your own busy picture (a drawing or photo) to hide things in; the grid for the answers (2 to 8 columns and rows), letters and numbers round it, faint grid lines while viewers look.
+4. Words, colours, background (plain, the 13 studio backgrounds, or your own picture or GIF), zoom at the answer, things swaying, sound effects and music. **New hiding places** keeps every setting and makes a new picture.
+5. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, with the sound. Where each target hides is listed under the preview.
+
+The code: `recipe.ts` (settings, presets, ready lists and look-alikes), `plan.ts` (timing, where every thing goes and where the targets hide, and the camera at the answer), `draw.ts` (draws a frame), `store.ts` (your pictures, kept in the browser), `main.ts` (the page).
+
 ## Add a game
 
 Each quiz format (true or false, A vs B, guess the animal, odd one out, emoji guess…) is its own template file.
