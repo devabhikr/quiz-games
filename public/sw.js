@@ -5,7 +5,7 @@
  * Caches are shared by every app on devabhikr.github.io, so this one only ever
  * deletes its own old caches (names starting with "quiz-games-"). */
 const PREFIX = 'quiz-games-';
-const CACHE = PREFIX + 'v3';
+const CACHE = PREFIX + 'v4';
 const MUSIC = ['calm-harp', 'cartoon-march', 'playful-pizzicato', 'sleepy-music-box', 'sunny-marimba'].map((n) => `./sounds/music/${n}.mp3`);
 
 self.addEventListener('install', (e) => {
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Each page (the quiz studio, the cup shuffle page) is kept under its own address.
+    // Each page (the quiz studio, Cup Shuffle, Spot the Odd One) is kept under its own address.
     const key = url.pathname.endsWith('.html') ? url.pathname : './';
     e.respondWith(
       fetch(req, { cache: 'no-cache' })
