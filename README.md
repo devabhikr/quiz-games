@@ -80,6 +80,18 @@ They come from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT). The copied 
 - **Guess the animal**: each clue can be a line, a picture, or both.
 - The other games already take a picture on each question, option or answer.
 
+## Memory Flash (Instagram Reels)
+
+Another page, `memory-flash.html` (the **Memory Flash** button at the top of the quiz studio), makes "how good is your memory?" Reels: a grid of different things shows for a few seconds (MEMORIZE!), hides for a moment, then comes back with one change and a countdown, then the answer is circled. Its own page and folder (`src/memoryFlash/`); it reuses Cup Shuffle's page styles, picture loader, sounds and the studio backgrounds, and changes neither the quiz games nor the other Reel makers.
+
+1. Pick a preset: **Easy** (3×3 and 3×4, 5 s to memorize), **Medium** (4×4 to 4×5, 4 s), **Hard** (5×5 to 5×6, 3 s), **What was here? (cards)** (every card stays face down and one glows), **Letters & numbers** (the screen goes dark instead of flipping), **Shapes · colours** (shapes drawn in code, the same on every phone).
+2. Each **round** is one grid: boxes in a row and rows, how many things are in it (fewer leaves empty boxes), what fills it (emojis, letters or words, with ready lists like fruits, animals and vehicles; shapes in colours; or your own pictures), what happens (one goes missing, one changes, two swap places, a new one appears, one moves, or "what was here?"), seconds to memorize, seconds to answer and a label. Up, Down, Copy, Delete, and **+ Add a round** (a bit harder than the last).
+3. **My pictures**: add up to 16 PNG, JPG, WebP, SVG or GIF pictures; rounds set to "My pictures" pick from them.
+4. Words (one question for each kind of change), colours, card back, background (plain, the 13 studio backgrounds, or your own picture or GIF), row letters and column numbers so viewers can comment "B2", "HURRY!" in the last 3 seconds, sound effects and music. **New grids** keeps every setting and makes new grids and changes.
+5. Press **Export video**: 4K 60 fps by default (1080p and 720p too), 9:16, with the sound. The answers are listed under the preview.
+
+The code: `recipe.ts` (settings, presets and the ready lists), `plan.ts` (timing, what is in each box before and after, and the answer), `draw.ts` (draws a frame), `store.ts` (your pictures, kept in the browser), `main.ts` (the page).
+
 ## Cup Shuffle (Instagram Reels)
 
 A second page, `cup-shuffle.html` (the **Cup Shuffle** button at the top of the quiz studio), makes "find the ball" Reels: cups hide a ball, shuffle, and the viewer guesses where it is. It is its own page and folder, so the quiz games are not touched; it shares only the video export and the built-in sounds.

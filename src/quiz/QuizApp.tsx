@@ -521,6 +521,9 @@ export function QuizApp() {
     <div className={`qz ed${short ? ' short' : ''}`}>
       <header className="qz-top">
         <span className="qz-brand">Quiz Games</span>
+        <a className="btn" href="./memory-flash.html" title="Memorize-and-spot-the-change Reels maker">
+          Memory Flash
+        </a>
         <a className="btn" href="./cup-shuffle.html" title="Find-the-ball Reels maker">
           Cup Shuffle
         </a>

@@ -13,6 +13,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        memoryFlash: fileURLToPath(new URL('./memory-flash.html', import.meta.url)),
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         cupShuffle: fileURLToPath(new URL('./cup-shuffle.html', import.meta.url)),
       },
